@@ -42,13 +42,16 @@ const macLifecycle = process.platform === 'darwin' ? createMacLifecycle({
   },
   onHide: () => { void saveWindowPlacement(); },
 }) : null;
+let macMenu;
 function setApplicationMenu() {
   if (!macLifecycle) return;
-  Menu.setApplicationMenu(Menu.buildFromTemplate(createMacMenuTemplate({ t, dispatch: command => {
+  const menu = Menu.buildFromTemplate(createMacMenuTemplate({ t, dispatch: command => {
     macLifecycle.showWindow();
     if (rendererReady && !closing && win && !win.isDestroyed()) win.webContents.send('moye:command', command);
-  } })));
-  updateMacMenuForDocument(Menu.getApplicationMenu(), doc?.type);
+  } }));
+  updateMacMenuForDocument(menu, doc?.type);
+  Menu.setApplicationMenu(menu);
+  macMenu = menu;
 }
 const welcome = () => t('# 留一点空间，给文字。\n\n欢迎来到 **MD**。这里可以阅读 Markdown，也可以直接在排版后的正文里编辑。\n\n## 从一份文档开始\n\n点击左上角的「打开」，或把 `.md` 文件拖进窗口。点击「编辑」后，就能像写笔记一样输入和修改。\n\n## 格式，按需出现\n\n选中一段文字，设置 **粗体**、*斜体* 或标题。标题、列表、引用、表格和图片直接显示在正文上方的编辑栏。\n\n> 少一点界面，多一点专注。\n\n## 一切保存在本地\n\n修改后点击「保存」，文件仍然是 Markdown。关闭文档前，MD会提醒你保存尚未保存的内容。\n');
 
@@ -63,7 +66,7 @@ function updateTitle() { win.setTitle((needsSave(doc) ? '• ' : '') + (doc.path
 function activateDocument(id, notify = true, navigation) {
   const value = documents.get(id); if (!value) throw new Error(t('文档标签已关闭。'));
   doc = value; updateTitle();
-  if (macLifecycle) updateMacMenuForDocument(Menu.getApplicationMenu(), doc.type);
+  if (macMenu) updateMacMenuForDocument(macMenu, doc.type);
   if (notify) win.webContents.send('moye:document', { ...payload(), ...navigation });
 }
 function createDocumentEntry(value, editable) {

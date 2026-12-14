@@ -15,11 +15,12 @@ import { documentFileKey } from '../src/file-identity.mjs';
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=', 'base64');
 const mainPath = path.resolve('electron/main.cjs');
 const nodeRequire = createRequire(mainPath);
-async function fixture(t) {
+async function fixture(t, platform = process.platform) {
   const directory = await fs.mkdtemp(path.join(process.cwd(), '.main-images-test-'));
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
   const electron = { app: { isPackaged: false, getPath: () => directory, setName() {}, disableHardwareAcceleration() {}, setAppUserModelId() {}, requestSingleInstanceLock: () => false, quit() {}, on() {} }, protocol: { registerSchemesAsPrivileged() {} }, Menu: { setApplicationMenu() {} }, dialog: { showSaveDialog: async () => ({ canceled: true }) } };
-  const context = vm.createContext({ require: name => name === 'electron' ? electron : nodeRequire(name), process, __dirname: path.dirname(mainPath), console, Buffer, URL, Response, setTimeout, clearTimeout, queueMicrotask });
+  const host = Object.create(process, { platform: { value: platform } });
+  const context = vm.createContext({ require: name => name === 'electron' ? electron : nodeRequire(name), process: host, __dirname: path.dirname(mainPath), console, Buffer, URL, Response, setTimeout, clearTimeout, queueMicrotask });
   vm.runInContext(await fs.readFile(mainPath, 'utf8') + `
     globalThis.hooks = {
       configure(deps, record) {
@@ -45,8 +46,8 @@ async function fixture(t) {
   return { directory, hooks: context.hooks, record, store, electron, events };
 }
 
-async function savedTabFiles(t, count = 2) {
-  const fx = await fixture(t);
+async function savedTabFiles(t, count = 2, platform) {
+  const fx = await fixture(t, platform);
   const tabs = [];
   for (const name of ['A', 'B'].slice(0, count)) {
     const filename = path.join(fx.directory, name + '.md');
@@ -58,6 +59,12 @@ async function savedTabFiles(t, count = 2) {
   }
   return { ...fx, tabs };
 }
+
+test('Mac document activation can finish before the application menu is installed', async t => {
+  const { tabs, hooks } = await savedTabFiles(t, 2, 'darwin');
+  assert.equal((await hooks.closeDocument(tabs[0].id)).ok, true);
+  assert.equal(hooks.sessionSnapshot().activeId, tabs[1].id);
+});
 
 test('Save As reports the committed path even when recovery fails, then saves to that path', async t => {
   const { directory, record, hooks, electron } = await savedTabFiles(t, 1);
