@@ -28,11 +28,10 @@ int main(void) {
 
         NSApplication *application = NSApplication.sharedApplication;
         [application setActivationPolicy:NSApplicationActivationPolicyAccessory];
-        NSWorkspace *workspace = NSWorkspace.sharedWorkspace;
-        [workspace setDefaultApplicationAtURL:appURL toOpenContentType:type completionHandler:^(NSError *error) {
+        [NSWorkspace.sharedWorkspace setDefaultApplicationAtURL:appURL toOpenContentType:type completionHandler:^(NSError *error) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 if (error) exit(1);
-                NSURL *selected = [workspace URLForApplicationToOpenContentType:type];
+                NSURL *selected = [NSWorkspace.sharedWorkspace URLForApplicationToOpenContentType:type];
                 if (![selected.URLByResolvingSymlinksInPath.path isEqualToString:appURL.path]) exit(1);
                 puts("confirmed");
                 exit(0);
