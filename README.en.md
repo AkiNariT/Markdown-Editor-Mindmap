@@ -4,23 +4,25 @@ Markdown-Editor-Mindmap (MD) is a minimal desktop Markdown reader and editor wit
 
 [简体中文](README.md) · [All releases](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases) · [User guide](README.en.txt) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
 
-## Download the 0.1.33 preview
+## Download the 0.1.34 preview
 
 Find your device and download one file. We recommend the single-file EXE for Windows and the DMG for Mac.
 
 | Your device | Recommended | Alternative | Release notes |
 | --- | --- | --- | --- |
-| Windows 10 / 11 (x64) | **[Single-file EXE](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.33/MD-Windows-x64-0.1.33.exe)** | [Complete folder ZIP](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.33/MD-Windows-x64-0.1.33.zip) | [0.1.33](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.33) |
-| Mac with Apple silicon (M series) | **[Apple silicon DMG](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.33/MD-macOS-arm64-0.1.33.dmg)** | [ARM64 ZIP](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.33/MD-macOS-arm64-0.1.33.zip) | [0.1.33](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.33) |
-| Mac with an Intel processor | **[Intel DMG](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.33/MD-macOS-x64-0.1.33.dmg)** | [Intel x64 ZIP](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.33/MD-macOS-x64-0.1.33.zip) | [0.1.33](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.33) |
+| Windows 10 / 11 (x64) | **[Single-file EXE](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.34/MD-Windows-x64-0.1.34.exe)** | [Complete folder ZIP](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.34/MD-Windows-x64-0.1.34.zip) | [0.1.34](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.34) |
+| Mac with Apple silicon (M series) | **[Apple silicon DMG](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.34/MD-macOS-arm64-0.1.34.dmg)** | [ARM64 ZIP](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.34/MD-macOS-arm64-0.1.34.zip) | [0.1.34](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.34) |
+| Mac with an Intel processor | **[Intel DMG](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.34/MD-macOS-x64-0.1.34.dmg)** | [Intel x64 ZIP](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.34/MD-macOS-x64-0.1.34.zip) | [0.1.34](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.34) |
 
 **Which Mac do I have?** Open the Apple menu and choose [About This Mac](https://support.apple.com/en-us/116943). If **Chip** lists an Apple M-series chip, choose Apple silicon. If **Processor** lists Intel, choose Intel.
 
-The Mac preview requires macOS 13 or later. Open the DMG and drag `MD.app` to Applications. The app is ad-hoc signed and has no Apple notarization, so macOS may block the first launch. See the [Mac guide](docs/MACOS.md) and [validation record](docs/VALIDATION-0.1.33.md).
+The Mac preview requires macOS 13 or later. Open the DMG and drag `MD.app` to Applications. The app is ad-hoc signed and has no Apple notarization, so macOS may block the first launch. See the [Mac guide](docs/MACOS.md) and [validation record](docs/VALIDATION-0.1.34.md).
 
-## New in 0.1.33
+## New in 0.1.34
 
-Windows and Mac now share image paste and drop, draft images, document and map search, heading navigation, and editable ZIP exports. Fixes cover image references after Save As and undo, file names after a failed backup, multiline topics, relationship lines and cross-platform paths. See the [release notes](docs/releases/v0.1.33.md).
+**Mac adds ten native menu commands.** Name a document, create a SKILL template, turn headings into a map, switch between reading and editing, choose a text, source or split view, and adjust zoom. Document commands are disabled while a map is open. Hold Option while dragging a node to pause snapping.
+
+In Settings on Mac, you can request that MD open Markdown files and mind maps by default, independently for each type. If macOS does not confirm the change, follow the [Finder instructions](docs/MACOS.md). See the [0.1.34 release notes](docs/releases/v0.1.34.md).
 
 In Markdown Edit mode, paste an image with `Ctrl+V` (`⌘V` on Mac) or drop PNG, JPEG, GIF or WebP files. Each import accepts up to 10 images, 20 MiB each and 50 MiB combined. Keep the adjacent `.assets` folder with your document when moving it. See the [image guide](docs/IMAGE-PASTE.md).
 
@@ -28,13 +30,13 @@ In Markdown Edit mode, paste an image with `Ctrl+V` (`⌘V` on Mac) or drop PNG,
 
 This project is developed primarily with AI tools.
 
-## Windows 0.1.33 downloads
+## Windows 0.1.34 downloads
 
 ### Recommended: single-file EXE
 
-**[Download the Windows x64 single-file EXE](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.33/MD-Windows-x64-0.1.33.exe)**
+**[Download the Windows x64 single-file EXE](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.34/MD-Windows-x64-0.1.34.exe)**
 
-1. Put `MD-Windows-x64-0.1.33.exe` on your Desktop or in another convenient location. Renaming is supported.
+1. Put `MD-Windows-x64-0.1.34.exe` on your Desktop or in another convenient location. Renaming is supported.
 2. Double-click it. No installation, administrator access or additional runtime download is required.
 3. The first launch prepares runtime files under `%LOCALAPPDATA%\MD\Runtime`. Later launches reuse a complete cache; missing, truncated or explicitly failed runtimes trigger preparation of a new copy. Please wait while “Opening MD” is shown; startup time depends on your disk and system load. Before upgrading, save your work and close the old version normally, then open the new file.
 
@@ -44,11 +46,11 @@ Settings and draft backups remain in `%APPDATA%\MD` for the current Windows user
 
 ### Alternative: complete folder ZIP
 
-**[Download the Windows x64 complete folder ZIP](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.33/MD-Windows-x64-0.1.33.zip)**
+**[Download the Windows x64 complete folder ZIP](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.34/MD-Windows-x64-0.1.34.zip)**
 
 Extract the whole archive and run `MD.exe`. Keep the application folder intact: the `MD.exe` inside a folder ZIP needs its accompanying files and cannot be copied on its own. For an upgrade, extract the new version to a separate folder, save your work and close the previous version normally, then run the new executable. Run only one instance with the same user data. Node.js is not required to use the download.
 
-The unsigned Windows builds target Windows 10 and 11 x64. Testing used Windows 11 x64. We have not tested a separate Windows 10 device. The [0.1.33 release page](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.33) also provides source code, templates and `SHA256SUMS.txt`.
+The unsigned Windows builds target Windows 10 and 11 x64. Testing used Windows 11 x64. We have not tested a separate Windows 10 device. The [0.1.34 release page](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.34) also provides source code, templates and `SHA256SUMS.txt`.
 
 Default app: Open **More (…) → Settings → Set default app** to register the current application locally and open Windows Settings, then choose MD for `.md` and `.markdown`. If registration fails, use Open Windows Settings to continue manually. Copy program path supplies the path for the system file picker, and View error details shows the cause and error code. Windows confirms the final default selection. Repeat this from the new location after upgrading, moving or renaming the application.
 
