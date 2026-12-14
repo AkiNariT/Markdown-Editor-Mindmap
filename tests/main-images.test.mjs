@@ -10,6 +10,7 @@ import * as documentModule from '../src/document.mjs';
 import * as imageModule from '../src/image-assets.mjs';
 import * as imagesModule from '../src/images.mjs';
 import * as recoveryModule from '../src/recovery.mjs';
+import { documentFileKey } from '../src/file-identity.mjs';
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=', 'base64');
 const mainPath = path.resolve('electron/main.cjs');
@@ -51,7 +52,7 @@ async function savedTabFiles(t, count = 2) {
     const filename = path.join(fx.directory, name + '.md');
     await fs.writeFile(filename, name + ' original\r\n');
     const tab = name === 'A' ? fx.record : { id: randomUUID() };
-    Object.assign(tab, await filesModule.readDocument(filename), { dirty: false, fileKey: (await fs.realpath(filename)).toLowerCase() });
+    Object.assign(tab, await filesModule.readDocument(filename), { dirty: false, fileKey: await documentFileKey(filename) });
     tabs.push(tab);
     if (name === 'B') fx.hooks.add(tab);
   }
@@ -95,12 +96,13 @@ test('Save As returns the old image base for undo even after the last image was 
   assert.equal(second.imageHistoryBase, undefined);
 });
 
-test('renaming an existing file reports its new name even if the session backup fails', { skip: process.platform !== 'win32' }, async t => {
+test('renaming an existing file reports its new name and aliases even if the session backup fails', { skip: !['win32', 'darwin'].includes(process.platform) }, async t => {
   const { directory, record, hooks } = await savedTabFiles(t, 1);
   const original = record.path, target = path.join(directory, 'renamed.md');
   hooks.setCloseServices({ recoveryStore: { save: async () => { throw new Error('backup unavailable'); } } });
-  const result = await hooks.renameDocument(record.id, 'renamed.md');
+  const result = await hooks.renameDocument(record.id, 'renamed.md', [original]);
   assert.equal(result.renamedFrom, original);
+  assert.deepEqual(Array.from(result.renamedAliases), process.platform === 'darwin' ? [original] : []);
   assert.equal(result.path, target);
   assert.equal(result.recoveryError, 'backup unavailable');
   assert.equal(await fs.readFile(target, 'utf8'), 'A original\r\n');
@@ -181,12 +183,16 @@ test('saving rejects missing, closed and background tab IDs before writing any f
 
 test('preload includes the active tab ID when sending a save request', async () => {
   let api, request;
-  vm.runInNewContext(await fs.readFile(path.resolve('electron/preload.cjs'), 'utf8'), { require: () => ({
+  vm.runInNewContext(await fs.readFile(path.resolve('electron/preload.cjs'), 'utf8'), { process: { platform: 'darwin', arch: 'arm64' }, require: () => ({
     contextBridge: { exposeInMainWorld(_name, value) { api = value; } },
     ipcRenderer: { invoke: (...args) => { request = args; } },
   }) });
   api.save('document-id', 'contents', false, true);
   assert.deepEqual(request, ['moye:save', 'document-id', 'contents', false, true]);
+  assert.equal(api.platform, 'darwin');
+  assert.equal(api.arch, 'arm64');
+  api.renameDocument('document-id', 'new.md', ['/notes/old.md']);
+  assert.deepEqual(request, ['moye:rename', 'document-id', 'new.md', ['/notes/old.md']]);
 });
 
 test('main imports images into the explicit document rather than the active tab', async t => {
@@ -226,7 +232,7 @@ test('first save materializes draft images only after choosing a path and keeps 
 test('preload sends explicit document identity with image imports and the file picker', async () => {
   let api;
   const calls = [];
-  vm.runInNewContext(await fs.readFile(path.resolve('electron/preload.cjs'), 'utf8'), { require: () => ({ contextBridge: { exposeInMainWorld(_name, value) { api = value; } }, ipcRenderer: { invoke: (...args) => { calls.push(args); } } }) });
+  vm.runInNewContext(await fs.readFile(path.resolve('electron/preload.cjs'), 'utf8'), { process: { platform: 'win32', arch: 'x64' }, require: () => ({ contextBridge: { exposeInMainWorld(_name, value) { api = value; } }, ipcRenderer: { invoke: (...args) => { calls.push(args); } } }) });
   assert.equal(typeof api.importImages, 'function');
   const images = [{ name: 'shot.png', type: 'image/png', bytes: new Uint8Array(png) }];
   api.importImages('document-one', images); api.insertImage('document-two');

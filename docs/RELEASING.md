@@ -69,7 +69,14 @@ git archive --format=zip --prefix=MD-source-0.1.32/ --output=../MD-source-0.1.32
 - 只更新本次实际发布并验证的平台。若其他平台没有新包，在两份首页保留其原版本号和有效下载链接，并在发布说明中标明本次更新范围。
 - 发布后对照 GitHub Release 的附件列表，逐行核对 `README.md` 和 `README.en.md` 的设备、架构、版本、文件名和下载地址。每行链接到该平台的具体版本及其发布说明，避免用全仓库的最新版本替代各平台的版本。
 
-## GitHub Release
+## 同步发布 Windows 和 macOS
+
+1. 把程序版本、随包说明和 `docs/releases/v版本号.md` 更新到同一版本。在主分支上核对同一个提交的 Windows 启动检查、Apple 芯片和 Intel Mac 构建及原生测试，三项均成功后再打版本标签。
+2. 将标签推送到该提交，手动运行 GitHub Actions 中的 **Prepare a cross-platform release draft**，选择 `main` 并输入不带 v 的版本号。该流程校验标签、提交、构建结果和校验值，仅创建预览草稿。若主分支已变化或构建产物已过期，先核对提交并重新构建。
+3. 发布前检查草稿中 Windows x64 的 EXE 和完整文件夹 ZIP、Mac arm64 和 x64 各自的 DMG 与 ZIP、两份 Mac 构建信息及其校验文件、源码 ZIP、两份模板，以及总校验清单。确认附件与测试提交一致后再人工公开。
+4. 发布后按上方“分平台下载”检查所有入口，再同步两份首页。旧标签与旧版本附件保持原样。
+
+## 仅发布 Windows 的历史示例
 
 以 Windows 0.1.32 为例，先创建 draft，上传单文件 EXE、文件夹 ZIP、源码 ZIP、两个独立模板和校验清单，共六个资产，确认齐全后再公开。GitHub CLI 示例（路径按交付目录调整）：
 

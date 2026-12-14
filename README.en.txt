@@ -1,22 +1,24 @@
-Markdown-Editor-Mindmap（Markdown 可视化编辑与思维导图）0.1.32 Windows public preview
+Markdown-Editor-Mindmap 0.1.33 Windows public preview
 
-This Windows 0.1.32 public preview adds image paste and file drop. In Markdown Edit mode, paste screenshots or copied images with Ctrl+V, or drop image files. PNG, JPEG, GIF and WebP are supported: up to 10 images per import, 20 MiB per image and 50 MiB per batch. Drafts can contain images before their first save; saving creates an adjacent .assets folder. Images stay on your computer. Share the Markdown file together with that folder.
+Windows and macOS 0.1.33 share editable ZIP export, search in documents and maps, and links from map nodes to Markdown headings. Use Ctrl+F on Windows or Command+F on Mac. Both editions open .mdmap versions v1 through v7.
 
-Recommended single-file download: MD-Windows-x64-0.1.32.exe. Release page: https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.32
+Windows 0.1.32 introduced image paste and file drop. In Markdown Edit mode, paste screenshots or copied images with Ctrl+V, or drop image files. PNG, JPEG, GIF and WebP are supported: up to 10 images per import, 20 MiB per image and 50 MiB per batch. Drafts can contain images before their first save; saving creates an adjacent .assets folder. Images stay on your computer. Share the Markdown file together with that folder.
+
+Download MD-Windows-x64-0.1.33.exe or the complete MD-Windows-x64-0.1.33.zip folder from the shared Windows and macOS release page.
+https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.33
 
 Fixes retained from 0.1.30: roots, branches and selected groups can move beyond the original top and left canvas edges; the canvas expands while children follow. Orthogonal branches to aligned siblings use a consistent bend position when the shared corridor is clear, with obstacle avoidance retained. Undo, redo and saved positions remain supported, and exports share the corrected routing. Mouse movement without a pressed button no longer affects a drag. Existing 0.1.29 features remain available.
 
-Recommended single-file version: Copy MD-Windows-x64-0.1.32.exe to your Desktop or another convenient location and double-click it. You can rename it. No installation, administrator access or additional runtime download is required. The first launch prepares runtime files under %LOCALAPPDATA%\MD\Runtime. Later launches reuse the complete cache; missing or truncated files trigger preparation of a new copy. Please wait while “Opening MD” is shown; startup time depends on your disk and system load. This cache contains runtime files only, separate from documents and drafts.
+Recommended single-file version: Copy MD-Windows-x64-0.1.33.exe to your Desktop or another convenient location and double-click it. You can rename it. No installation, administrator access or additional runtime download is required. The first launch prepares runtime files under %LOCALAPPDATA%\MD\Runtime. Later launches reuse the complete cache; missing or truncated files trigger preparation of a new copy. Please wait while “Opening MD” is shown; startup time depends on your disk and system load. This cache contains runtime files only, separate from documents and drafts.
 The single-file package embeds uncompressed runtime files to reduce preparation steps; first launch within two seconds is not guaranteed. The cache remains after exit, and updates or repairs keep older copies to avoid interrupting running instances. To clear it, save your documents and close every MD instance, then delete %LOCALAPPDATA%\MD\Runtime. The next launch prepares runtime files again.
 Folder ZIP version: Extract the entire archive and run MD.exe inside it. This MD.exe needs its accompanying DLLs, resources and other files; keep the folder intact and do not copy that executable on its own.
 When updating, save your work and close the old version normally, then open the new version. Extract folder ZIPs to a separate folder. Run only one instance with the same user data.
 Settings and draft backups remain in %APPDATA%\MD for the current Windows user, unless you specify another location with --user-data-dir. Copying the application does not transfer this personal data. Save your documents in your own folders.
-This public preview is unsigned and has no installer. The Windows 0.1.32 release provides six assets, which are the single-file EXE, complete folder ZIP, source ZIP, SKILL.md, SKILL.en.md and SHA256SUMS.txt: https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.32
+The Windows preview is unsigned and has no installer.
 
 Check for updates: Open More (…) → Check for updates or Settings → Check for updates, then click the check button in the dialog. MD requests public releases from the fixed official repository AkiNariT/Markdown-Editor-Mindmap, including public prereleases. The dialog shows your version, the newest compatible Windows x64 version and plain-text release notes. The release-page button opens a verified official release page in your browser, where you can choose an available download.
 MD does not check automatically in the background or automatically download, install or restart. Close the dialog to continue editing and saving; an offline or failed check does not prevent normal use after closing the dialog.
-A manual check contacts api.github.com. GitHub can receive your IP address and normal request metadata; the check sends no documents, local paths, drafts or account tokens. Remote images retain their existing behavior, and browser downloads use the external browser's network behavior. Privacy details: https://github.com/AkiNariT/Markdown-Editor-Mindmap/blob/v0.1.32/PRIVACY.md
-Windows 0.1.32 public preview release page: https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.32
+A manual check contacts api.github.com. GitHub can receive your IP address and normal request metadata; the check sends no documents, local paths, drafts or account tokens. Remote images retain their existing behavior, and browser downloads use the external browser's network behavior. Privacy details: https://github.com/AkiNariT/Markdown-Editor-Mindmap/blob/v0.1.33/PRIVACY.md
 
 Language: More (…) → Settings → Language → English or 简体中文. Changes apply immediately and are remembered after restart. Your existing documents and mindmap node text stay in their original language.
 
@@ -28,14 +30,14 @@ Use Document, Source and Split view to choose your view. In Split view, both sou
 
 Mindmaps: create a map, add child or sibling topics, then link a node to a local Markdown file. A linked node shows a star; click the star or double-click the node to open the file. In Edit mode, drag nodes, apply a fixed palette, or right-click to connect nodes. Drag the background to pan. Save maps as .mdmap files. Older map formats remain readable; fixed palettes use at least v4, and whole-map styles use v5 as described below.
 
-Map details: Select a relationship to add a description. Labels avoid cards and other labels, with a thin leader when moved aside. Double-click the line or its label to edit it. With the canvas focused in Edit mode, F2 edits the selected node text or connection description; use the top document name to rename the map. Fixed palettes set background and text colors together. Default restores appearance-based colors. Map styles (Classic, Rounded, Capsule, Branches, Vines, Crystal) change nodes and branches across the entire map. Whole-map styles require format v5 and MD 0.1.22 or later. Maps in formats v1 through v5 still open; existing colors are preserved and retired Note/Double border shapes display as Classic. New line styles, widths, notes and relationship appearance properties require v6 and MD 0.1.29 or later.
+Map details: Select a relationship to add a description. Labels avoid cards and other labels, with a thin leader when moved aside. Double-click the line or its label to edit it. With the canvas focused in Edit mode, F2 edits the selected node text or connection description; use the top document name to rename the map. Fixed palettes set background and text colors together. Default restores appearance-based colors. Map styles (Classic, Rounded, Capsule, Branches, Vines, Crystal) change nodes and branches across the entire map. Whole-map styles require format v5 and MD 0.1.22 or later. Maps in formats v1 through v7 open; existing colors are preserved and retired Note/Double border shapes display as Classic. New line styles, widths, notes and relationship appearance properties require v6 and MD 0.1.29 or later.
 
 Line and node settings: Choose curved, orthogonal or straight connections, which still try to route around other nodes. Node width has Compact, Standard and Wide presets. Titles wrap without truncation, and card height grows with the text. Select a node to add multiline notes. Select a relationship to set solid/dashed lines, no/end/both arrows and a fixed color; changes support undo and saving.
 Arrange: Clear manual offsets across the map and compact its visible branches. Collapsed branches remain collapsed, and the entire action supports undo.
 Export: Use the map toolbar to select SVG, PNG or PDF, natural/16:9/16:10/A4 landscape pages, and the visible map or Overview and chapters. The overview includes two levels below the root; each top-level branch gets its own expanded page. SVG/PNG create numbered files; PDF produces one multipage file. Exports use a light theme on white pages; fixed page ratios fit the map with margins. PNG is limited to about 16 million pixels and 8192 pixels per edge. Use vector output or smaller chapters for large maps.
-Development build
-Choose More → Export editable ZIP… from a map or Markdown document. Extract the whole ZIP and open the top-level .mdmap or Markdown with this build. It includes linked documents, their referenced local pictures, current edits from open linked tabs and unsaved node drafts. Review missing files and external images before exporting. Ctrl+S continues to save individual documents.
-Use Headings to map on a saved Markdown document, then double-click a heading node or use its star to jump to the original section. Maps with heading locations use format v7 and need a build that supports v7. Earlier maps still open.
+Sharing and search on Windows and Mac
+Choose More → Export editable ZIP… from a map or Markdown document. Extract the whole ZIP and open the top-level .mdmap or Markdown with MD 0.1.33. It includes linked documents, their referenced local pictures, current edits from open linked tabs and unsaved node drafts. Review missing files and external images before exporting. Files referenced only by ordinary hyperlinks are excluded. Ctrl+S saves individual documents.
+Use Headings to map on a saved Markdown document, then double-click a heading node or use its star to jump to the original section. Maps with heading locations use v7. Ask recipients to use MD 0.1.33. Windows 0.1.32 and Mac 0.1.31 read up to v6.
 If duplicate headings make the destination unclear, use the line number and section preview to choose a heading. To keep the new destination, rebind the node and save the source map.
 While reading a map, you can expand or collapse branches temporarily. Exporting the visible map uses this view. Switching back to editing restores the map's saved folding state.
 Press Ctrl+F to find text in the active Markdown document. In Split view this searches the active pane. Use Enter or Shift+Enter to move between matches and Esc to return to the previous reading position.
@@ -52,10 +54,12 @@ Double-click an unlinked node to open an editable Markdown draft with a heading 
 
 SKILL template creates an editable template in the current interface language. Fill in the skill name and description, edit the instructions, and save as SKILL.md. Other YAML frontmatter fields are preserved. Source mode lets you edit the entire file.
 
+If a backup fails after a successful Save As or rename, MD keeps the new filename and retries the backup.
 Drafts and reading positions are backed up locally. Original files still require Save. After a restart, MD restores the last successful backup, tabs, modes, zoom and positions. Undo history does not survive a restart. Drafts that you explicitly discard or close are not recovered. Backup status appears at the bottom. Limits: 8 MB per document, 80 tabs, 128 MB total recovery data.
 
 Keyboard shortcuts
-Ctrl+O Open; Ctrl+N New; Ctrl+S Save; Ctrl+Shift+S Save as
+Ctrl+F Find in document or map
+Ctrl+O Open, Ctrl+N New, Ctrl+S Save, Ctrl+Shift+S Save as
 Ctrl+Tab / Ctrl+Shift+Tab Switch tabs; Ctrl+W Close tab; F2 Rename
 Ctrl+Shift+E Switch reading/editing; Ctrl+B Bold; Ctrl+I Italic
 Ctrl+Z Undo; Ctrl+Y or Ctrl+Shift+Z Redo
@@ -74,8 +78,9 @@ If automatic registration fails, a specific cause is shown; View error details r
 If Windows cannot find MD by app name, choose the .md or .markdown file type instead. You can also right-click a Markdown file, choose Open with > Choose another app > Choose an app on your PC, browse to your single-file EXE or MD.exe inside the complete folder build, and choose Always.
 Folder ZIP only: Optional Register-MD.cmd adds an Open with entry and shortcut for the current user without replacing default associations. Unregister-MD.cmd removes this folder's registrations. Unregister before moving the folder and register the new location afterward. The app does not register file associations automatically on launch.
 
-Existing desktop validation uses Windows 11 x64. A separate Windows 10 machine has not been tested. Actual checks and limitations for this version: https://github.com/AkiNariT/Markdown-Editor-Mindmap/blob/v0.1.32/docs/VALIDATION-0.1.32.md . This portable build is unsigned and does not include an installer, automatic update checks or automatic installation.
+Existing desktop validation uses Windows 11 x64. A separate Windows 10 machine has not been tested. This portable build is unsigned and does not include an installer, automatic update checks or automatic installation.
+For the historical Windows 0.1.32 checks, see https://github.com/AkiNariT/Markdown-Editor-Mindmap/blob/v0.1.32/docs/VALIDATION-0.1.32.md
 
 Source builds: npm run package creates the complete folder build. npm run package:portable builds the folder and then .packaged/portable/MD-Windows-x64-VERSION.exe. npm run test:portable runs isolated native checks; set MOYE_PORTABLE_EXE to test a particular single-file EXE.
 
-This project is developed primarily with AI tools. Source is available under the MIT License; third-party dependencies retain their own licenses. The separate macOS preview is available at https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.31 and has not been tested on Mac hardware. This 0.1.32 release updates Windows only; Mac downloads are unchanged and Mac compatibility has not been verified.
+This project is developed primarily with AI tools. Source is available under the MIT License; third-party dependencies retain their own licenses. The macOS preview uses an ad-hoc signature and has no Developer ID signature or Apple notarization.

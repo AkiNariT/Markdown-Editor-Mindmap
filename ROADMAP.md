@@ -12,11 +12,11 @@
 
 ## macOS 版本
 
-**状态：[0.1.31 macOS 独立预览包已发布](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.31)，尚未经过 Mac 实机验证。** 本次 0.1.32 更新针对 Windows，Mac 下载包保持原样。
+从 0.1.33 开始，Windows 和 macOS 共用主分支，按系统和芯片分别提供下载。公开版本以 [Releases](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases) 的附件为准。
 
-后续仍需在 Mac 实机上检查文件打开、保存与重命名、图片与导图关联、窗口和快捷键等平台行为，并继续完善打包、分发与签名方案。可下载预览包不代表已经完成这些验证。
+适配范围包括 Finder 打开、原生菜单、Command 快捷键、安全重命名、窗口隐藏与退出保护，以及 Apple 芯片和 Intel 的独立 DMG/ZIP。最低 macOS 13；原生自动化使用 macOS 15。具体操作与限制见 [Mac 说明](docs/MACOS.md)，执行结果以对应构建日志为准。
 
-当前预览包及平台说明以官方发布页为准，不据此承诺完整兼容性。后续稳定版本的系统要求、支持范围与发布日期仍需根据实机验证结果确认。
+当前使用 ad-hoc 签名。Apple Developer ID 签名、公证及更多实际设备验证仍是后续工作，尚无确认日期。
 
 ## 参与反馈
 
@@ -28,6 +28,6 @@
 
 MD will continue improving its existing Markdown editing, mindmap, file-protection, recovery, performance and language features.
 
-**A separate [0.1.31 macOS preview is available](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.31), but it has not been tested on Mac hardware.** The 0.1.32 update is for Windows; Mac downloads are unchanged. File operations, images and mindmap links, window behavior, shortcuts, packaging, distribution and signing still need work and hardware validation. Refer to the official preview page for its downloads and platform notes. Full compatibility and a stable release date are not confirmed.
+Windows and macOS share the main branch from 0.1.33 onward. The [Mac guide](docs/MACOS.md) covers separate downloads for Apple silicon and Intel, macOS 13 or later, and native Mac behavior. Developer ID signing, notarization and broader device validation remain planned without a committed date.
 
 Actual changes belong in the changelog and published versions in Releases. Planned work is not a claim of current support.

@@ -1,7 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import * as imageHelpers from '../src/images.mjs';
 const { rebaseImages } = imageHelpers;
+
+test('Mac Save As rebases images between distinct directories differing only by case', () => {
+  const rebased = new Map();
+  assert.equal(rebaseImages('![图](assets/pic.png)', '/notes/Plan', '/notes/plan', { platform: 'darwin', pathApi: path.posix, rebased }), '![图](../Plan/assets/pic.png)');
+  assert.deepEqual([...rebased], [['assets/pic.png', '../Plan/assets/pic.png']]);
+});
+
+test('Windows Save As retains the existing case-insensitive directory comparison', () => {
+  assert.equal(rebaseImages('![图](pic.png)', 'C:/notes/Plan', 'c:/notes/plan', { platform: 'win32', pathApi: path.win32 }), '![图](pic.png)');
+});
+test('Save As still records destinations in a caller-supplied history map', () => {
+  const rebased = new Map();
+  const notes = path.resolve('notes');
+  assert.equal(rebaseImages('![图](pic.png)', notes, path.join(notes, 'copy'), rebased), '![图](../pic.png)');
+  assert.deepEqual([...rebased], [['pic.png', '../pic.png']]);
+});
 test('Save As rebases inline destination without replacing matching alt text', () => {
   assert.equal(rebaseImages('![pic.png](pic.png)\n', 'C:/notes', 'C:/notes/copy'), '![pic.png](../pic.png)\n');
 });

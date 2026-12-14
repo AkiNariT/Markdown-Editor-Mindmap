@@ -1,0 +1,72 @@
+name: Prepare a cross-platform release draft
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version in package.json, without the v prefix
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  draft:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Collect verified builds from the same main commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(jq -r .version package.json)" = "$VERSION"
+          test -s "docs/releases/v$VERSION.md"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v$VERSION" --jq .sha)" = "$GITHUB_SHA"
+          verified_run() {
+            gh run list --workflow "$1" --commit "$GITHUB_SHA" --event push --branch main --limit 1 \
+              --json databaseId,conclusion | jq -er '.[0] | select(.conclusion == "success") | .databaseId'
+          }
+          win=$(verified_run windows-package.yml)
+          mac=$(verified_run macos-package.yml)
+          echo "Windows run $win, macOS run $mac, source $GITHUB_SHA"
+          mkdir release-assets
+          out="$PWD/release-assets"
+          gh run download "$win" -n "MD-Windows-x64-dev-$GITHUB_SHA" -D "$RUNNER_TEMP/windows"
+          gh run download "$win" -n "MD-Windows-x64-exe-$GITHUB_SHA" -D "$RUNNER_TEMP/portable"
+          test -s "$RUNNER_TEMP/windows/MD.exe"
+          test "$(jq -r .version "$RUNNER_TEMP/windows/resources/app/package.json")" = "$VERSION"
+          cp "$RUNNER_TEMP/portable/MD-Windows-x64-$VERSION.exe" "$out/"
+          (cd "$RUNNER_TEMP/windows" && zip -q -r "$out/MD-Windows-x64-$VERSION.zip" .)
+          for arch in arm64 x64; do
+            dest="$RUNNER_TEMP/mac-$arch"
+            stem="MD-macOS-$arch-$VERSION"
+            gh run download "$mac" -n "MD-macOS-$arch-preview" -D "$dest"
+            jq -e --arg sha "$GITHUB_SHA" --arg arch "$arch" --arg v "$VERSION" \
+              '.sourceCommit == $sha and .arch == $arch and .version == $v' "$dest/$stem.build.json"
+            (cd "$dest" && sha256sum -c "$stem.sha256")
+            cp "$dest/$stem".{dmg,zip,build.json,sha256} "$out/"
+          done
+          git archive --format=zip --prefix="MD-source-$VERSION/" --output="$out/MD-source-$VERSION.zip" "$GITHUB_SHA"
+          cp assets/templates/SKILL{,.en}.md "$out/"
+          cd "$out"
+          for archive in *.zip; do unzip -tq "$archive"; done
+          sha256sum * > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+      - name: Create a draft for manual review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          gh release create "v$VERSION" --verify-tag --draft --prerelease \
+            --title "Markdown-Editor-Mindmap $VERSION · Windows & macOS" \
+            --notes-file "docs/releases/v$VERSION.md" release-assets/*

@@ -1,5 +1,12 @@
 # 更新记录
 
+## 0.1.33 — Windows 与 macOS 同步更新
+
+- Windows x64、Apple 芯片 Mac 和 Intel Mac 现在共用编辑、保存、导图及分享代码，按系统和芯片分别打包。见 [版本说明](docs/releases/v0.1.33.md)。
+- Mac 版补齐图片粘贴与拖入、草稿图片保存、正文与导图查找、章节跳转、返回导图和可编辑分享包。保留 Finder、原生菜单、Command 快捷键和安全改名。
+- 修复另存后撤销导致图片路径失效、保存或改名后备份失败导致路径不同步、部分 Markdown 转义丢失、导图多行标题和关系线操作异常。
+- 带章节定位信息的导图使用 v7。旧版文件仍可读，跨设备编辑带章节链接的导图时建议双方使用 0.1.33 或更高版本。
+
 ## 0.1.32 — Windows 图片粘贴与拖入（公开预览版）
 
 发布日期以 GitHub Release 页面为准。基于 Windows 0.1.30 开发，本次仅更新 Windows；[0.1.31 macOS 独立预览](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.31) 保持原样，尚未经过 Mac 实机验证。实际检查与限制见 [0.1.32 验证记录](docs/VALIDATION-0.1.32.md)。
@@ -8,6 +15,15 @@
 - 草稿可先插图再保存；首次保存自动将引用的图片复制到文档旁的同名 .assets 文件夹，并使用相对路径。取消保存保留草稿图片。
 - 支持 PNG、JPEG、GIF、WebP；一次最多 10 张，单张不超过 20 MiB，合计不超过 50 MiB，多张图片可一起撤销和重做。
 - 图片保存在本机，不上传；分享或移动文档仍需一并提供 .md 文件及对应的 .assets 文件夹。操作说明见 [图片粘贴与拖入](docs/IMAGE-PASTE.md)。
+
+## 0.1.31 — macOS 适配（独立预览版）
+
+Apple Silicon 与 Intel 的原生构建及回归已通过，实际执行范围与未完成的人工检查见 [Mac 验证记录](docs/VALIDATION-0.1.31-MACOS.md)。
+
+- 增加 Apple Silicon（arm64）与 Intel（x64）独立 macOS 应用、DMG 和 ZIP 构建，最低系统为 macOS 13 Ventura。
+- 增加原生菜单、Command 快捷键、Finder 文件打开与 Mac 文件关联指引。关闭窗口保留工作区，点击 Dock 图标继续；明确退出时检查未保存修改。
+- 重命名使用 macOS 原生防覆盖操作，正确处理大小写敏感磁盘；更新检查按系统与芯片选择对应下载包。
+- 构建检查覆盖应用架构、资源、ad-hoc 签名、压缩包和磁盘映像；预览包尚无 Apple Developer ID 签名或公证。使用方式与限制见 [Mac 指南](docs/MACOS.md)。
 
 ## 0.1.30 — 思维导图拖动与直角连线修复（公开预览版）
 
