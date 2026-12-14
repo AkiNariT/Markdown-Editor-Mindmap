@@ -16,6 +16,17 @@ async function fixture(t) {
   return base;
 }
 
+test('sharing a foreign absolute map link warns instead of rebasing it onto this computer', async t => {
+  const base = await fixture(t);
+  const map = createMindmap();
+  map.nodes[0].file = process.platform === 'win32' ? '/Users/A/book.md' : 'D:/notes/book.md';
+  const plan = await prepareShareBundle({ type: 'mindmap', path: path.join(base, 'plan.mdmap'), content: JSON.stringify(map) }, {
+    getDocument: async () => ({ content: 'An unrelated local document' }),
+  });
+  assert.deepEqual(plan.warnings, [{ kind: 'missing', document: 'plan.mdmap', reference: map.nodes[0].file }]);
+  assert.deepEqual(plan.entries.map(item => item.name), ['plan.mdmap']);
+});
+
 // Read the ordinary ZIP central directory and independently inflate its contents.
 async function readZip(target) {
   const zip = await fs.readFile(target), end = zip.lastIndexOf(Buffer.from('504b0506', 'hex'));

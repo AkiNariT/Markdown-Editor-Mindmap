@@ -684,6 +684,7 @@ if (ownsProfile) app.whenReady().then(async () => {
     const node = mapData.nodes.find(value => value.id === nodeId);
     if (!node) throw new Error(t('这个节点已不存在。'));
     if (!node.file) throw new Error(t('请先为这个节点关联 Markdown 文件。'));
+    if (mindmapFiles.isForeignMapLink(node.file)) throw new Error(t('关联路径来自其他操作系统，请重新关联本机文件。'));
     const headingLink = node.headingPath && { mapId: id, nodeId, file: node.file, headingPath: node.headingPath, headingAnchor: node.headingAnchor };
     try { return await openDocument(node.file, true, created === true, { mapOrigin: { mapId: id, nodeId }, headingLink }); }
     catch (error) { if (error.code === 'ENOENT' || error.code === 'ENOTDIR') throw new Error(t('关联的 Markdown 文件已移动或删除，请重新关联文件。')); throw error; }

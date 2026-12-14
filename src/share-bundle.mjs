@@ -12,6 +12,7 @@ import { splitFrontmatter } from './frontmatter.mjs';
 import { imageDestinations, rewriteImageDestinations } from './images.mjs';
 import { imageExtension, MAX_IMAGE_BYTES } from './image-assets.mjs';
 import { parseMindmap } from './mindmap.mjs';
+import { isForeignMapLink } from './mindmap-files.mjs';
 import { relocateHeadingAnchors } from './mindmap-outline.mjs';
 
 const error = code => Object.assign(new Error(code), { code });
@@ -164,7 +165,7 @@ export async function prepareShareBundle(root, { getDocument, getNodeDraft, reso
       const ref = node.file;
       const draft = ref === null ? await getNodeDraft?.(node.id) : null;
       if (ref === null && !draft) continue;
-      const source = ref ? localPath(ref, root.path) : null, real = await realLocalPath(source);
+      const source = ref && !isForeignMapLink(ref) ? localPath(ref, root.path) : null, real = await realLocalPath(source);
       const key = draft ? 'draft\0' + (draft.id || node.id) : resourceKey(real || source || ref);
       let note = notes.get(key);
       if (!note) {

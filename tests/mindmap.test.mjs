@@ -9,6 +9,27 @@ const map = (nodes = [node('root', null)]) => ({ format: 'md-mindmap', version: 
 const model = () => import('../src/mindmap.mjs');
 const paths = () => import('../src/mindmap-files.mjs');
 
+test('foreign absolute links survive map open, recovery and Save As without hiding local nodes', async () => {
+  const { resolveMindmapFiles, serializeMindmapForPath } = await paths();
+  const { parseMindmap, validateMindmap } = await model();
+  for (const [api, source, target, local, foreign] of [
+    [path.posix, '/Users/A/plan.mdmap', '/Users/B/copy.mdmap', '/Users/A/local.md', 'D:\\Notes\\lesson.md'],
+    [path.posix, '/Users/A/plan.mdmap', '/Users/B/copy.mdmap', '/Users/A/local.md', 'D:/notes/book.md'],
+    [path.posix, '/Users/A/plan.mdmap', '/Users/B/copy.mdmap', '/Users/A/local.md', '\\\\server\\share\\book.md'],
+    [path.win32, 'C:\\A\\plan.mdmap', 'C:\\B\\copy.mdmap', 'C:\\A\\local.md', '/Users/A/lesson.md'],
+  ]) {
+    const data = map([node('root', null, { file: foreign }), node('child', 'root', { file: 'local.md' })]);
+    const loaded = resolveMindmapFiles(data, source, api);
+    assert.equal(loaded.nodes[0].file, foreign);
+    assert.equal(loaded.nodes[1].file, local);
+    assert.deepEqual(resolveMindmapFiles(validateMindmap(loaded), null, api), loaded);
+    const saved = parseMindmap(serializeMindmapForPath(loaded, target, api));
+    assert.equal(saved.nodes[0].file, foreign);
+    assert.equal(saved.nodes[1].file, '../A/local.md');
+    assert.deepEqual(resolveMindmapFiles(saved, target, api), loaded);
+  }
+});
+
 test('new mindmap is an independent editable tree that survives JSON serialization', async () => {
   const { createMindmap, parseMindmap, serializeMindmap } = await model();
   const first = createMindmap(), second = createMindmap();

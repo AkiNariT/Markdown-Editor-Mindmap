@@ -61,6 +61,7 @@ export default {
   '思维导图内容无效或超过 8 MB。': 'The mind map content is invalid or exceeds 8 MB.',
   '这个节点已不存在。': 'This node no longer exists.',
   '请先为这个节点关联 Markdown 文件。': 'Link a Markdown file to this node first.',
+  '关联路径来自其他操作系统，请重新关联本机文件。': 'This link uses a path from another operating system. Link the file on this computer.',
   '关联的 Markdown 文件已移动或删除，请重新关联文件。': 'The linked Markdown file has been moved or deleted. Link the file again.',
   '预览内容无效或超过 8 MB。': 'The preview content is invalid or exceeds 8 MB.',
   '编辑副本': 'Edit a copy',
