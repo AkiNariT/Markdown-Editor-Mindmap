@@ -2,7 +2,23 @@
 
 Markdown-Editor-Mindmap (MD) is a minimal desktop Markdown reader and editor with visual editing, source/split views, and mindmaps linked to local Markdown files.
 
-[简体中文](README.md) · [Windows 0.1.32 public preview](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.32) · [User guide](README.en.txt) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
+[简体中文](README.md) · [All releases](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases) · [User guide](README.en.txt) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
+
+## Download a preview
+
+Find your device and download one file. We recommend the single-file EXE for Windows and the DMG for Mac.
+
+| Your device | Recommended | Alternative | Release notes |
+| --- | --- | --- | --- |
+| Windows 10 / 11 (x64) | **[Single-file EXE](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.32/MD-Windows-x64-0.1.32.exe)** | [Complete folder ZIP](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.32/MD-Windows-x64-0.1.32.zip) | [0.1.32](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.32) |
+| Mac with Apple silicon (M series) | **[Apple silicon DMG](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.31/MD-macOS-arm64-0.1.31.dmg)** | [ARM64 ZIP](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.31/MD-macOS-arm64-0.1.31.zip) | [0.1.31](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.31) |
+| Mac with an Intel processor | **[Intel DMG](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.31/MD-macOS-x64-0.1.31.dmg)** | [Intel x64 ZIP](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.31/MD-macOS-x64-0.1.31.zip) | [0.1.31](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.31) |
+
+**Which Mac do I have?** Open the Apple menu and choose [About This Mac](https://support.apple.com/en-us/116943). If **Chip** lists an Apple M-series chip, choose Apple silicon. If **Processor** lists Intel, choose Intel.
+
+The Mac preview requires macOS 13 or later. Open the DMG and drag `MD.app` to Applications. Apple has not notarized this preview, so macOS may block the first launch. [Automated tests on GitHub Actions](https://github.com/AkiNariT/Markdown-Editor-Mindmap/blob/v0.1.31/docs/VALIDATION-0.1.31-MACOS.md) passed on both architectures. The project has not tested this preview on a personal Mac.
+
+## Windows updates
 
 **Windows 0.1.32 public preview:** Adds Ctrl+V screenshot/image paste and image-file drop in Markdown Edit mode. PNG, JPEG, GIF and WebP are supported: up to 10 images per import, 20 MiB per image and 50 MiB per batch. Drafts can contain images before their first save; saving creates an adjacent `.assets` folder. Share that folder with the `.md` file. Images stay local and are not uploaded. See the [image-paste guide](docs/IMAGE-PASTE.md) and [validation record](docs/VALIDATION-0.1.32.md).
 
@@ -39,8 +55,6 @@ Default app: Open **More (…) → Settings → Set default app** to register th
 The single-file version registers the outer EXE that you saved. Copy program path also uses that file's location.
 
 To check for updates, open **More (…) → Check for updates** or **Settings → Check for updates**, then click the check button in the dialog. This manually retrieves public releases from this repository, including public prereleases, and shows your version, the newest compatible Windows x64 version and plain-text release notes. The release-page button opens a verified official release page in your browser. Download and upgrade using the steps above. MD does not check automatically in the background or automatically download, install or restart. Close the dialog to continue editing and saving documents.
-
-**The separate macOS preview is available on the [0.1.31 release page](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.31); it has not been tested on Mac hardware.** This 0.1.32 update is for Windows. It does not update the Mac downloads or establish verified Mac compatibility.
 
 ## New in the development build
 

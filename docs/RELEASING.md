@@ -63,9 +63,15 @@ git archive --format=zip --prefix=MD-source-0.1.32/ --output=../MD-source-0.1.32
 
 使用 `Get-FileHash -Algorithm SHA256` 为单文件 EXE、文件夹 ZIP、源码 ZIP 和两个独立模板生成 `SHA256SUMS.txt`。校验清单中的名称与上传资产完全一致。完整读取 ZIP 内容，检查版本、目录结构及许可证；对待发布的单文件 EXE 运行实际启动检查。
 
+## 分平台下载
+
+- 在中英文首页和发布说明中按设备列出下载选项。Windows x64 提供单文件 EXE 和完整文件夹 ZIP。Mac 的 Apple 芯片（arm64）和 Intel（x64）各提供独立的 DMG 和 ZIP。用户只需下载与设备匹配的一个文件。源码、模板和校验文件另列。
+- 只更新本次实际发布并验证的平台。若其他平台没有新包，在两份首页保留其原版本号和有效下载链接，并在发布说明中标明本次更新范围。
+- 发布后对照 GitHub Release 的附件列表，逐行核对 `README.md` 和 `README.en.md` 的设备、架构、版本、文件名和下载地址。每行链接到该平台的具体版本及其发布说明，避免用全仓库的最新版本替代各平台的版本。
+
 ## GitHub Release
 
-先创建 draft，上传单文件 EXE、文件夹 ZIP、源码 ZIP、两个独立模板和校验清单，共六个资产，确认齐全后再公开。GitHub CLI 示例（路径按交付目录调整）：
+以 Windows 0.1.32 为例，先创建 draft，上传单文件 EXE、文件夹 ZIP、源码 ZIP、两个独立模板和校验清单，共六个资产，确认齐全后再公开。GitHub CLI 示例（路径按交付目录调整）：
 
 ```powershell
 gh release create v0.1.32 --verify-tag --draft --prerelease --title "Markdown-Editor-Mindmap 0.1.32（Markdown 可视化编辑与思维导图）" --notes-file docs/releases/v0.1.32.md

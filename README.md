@@ -4,7 +4,23 @@
 
 Markdown-Editor-Mindmap（简称 MD）是一款极简的 Markdown 桌面阅读与编辑器。直接编辑排版后的文字，也可以查看源码、双向对照，并用思维导图连接本地 Markdown 文件。
 
-[English](README.en.md) · [Windows 0.1.32 公开预览版](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.32) · [更新记录](CHANGELOG.md) · [开发计划](ROADMAP.md) · [使用说明](README.txt)
+[English](README.en.md) · [所有版本](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases) · [更新记录](CHANGELOG.md) · [开发计划](ROADMAP.md) · [使用说明](README.txt)
+
+## 下载预览版
+
+找到你的设备，选一个文件下载即可。Windows 用户推荐单文件 EXE，Mac 用户推荐 DMG。
+
+| 你的设备 | 推荐下载 | 可选下载 | 版本说明 |
+| --- | --- | --- | --- |
+| Windows 10 / 11（x64） | **[单文件 EXE](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.32/MD-Windows-x64-0.1.32.exe)** | [完整文件夹 ZIP](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.32/MD-Windows-x64-0.1.32.zip) | [0.1.32](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.32) |
+| Mac · Apple 芯片（M 系列） | **[Apple 芯片 DMG](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.31/MD-macOS-arm64-0.1.31.dmg)** | [ARM64 ZIP](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.31/MD-macOS-arm64-0.1.31.zip) | [0.1.31](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.31) |
+| Mac · Intel 处理器 | **[Intel DMG](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.31/MD-macOS-x64-0.1.31.dmg)** | [Intel x64 ZIP](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/download/v0.1.31/MD-macOS-x64-0.1.31.zip) | [0.1.31](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.31) |
+
+**不确定 Mac 选哪一行？** 打开苹果菜单 → [关于本机](https://support.apple.com/zh-cn/116943)。看到“芯片”一栏写着 Apple M 系列，选 Apple 芯片版。看到“处理器”一栏写着 Intel，选 Intel 版。
+
+Mac 预览版需要 macOS 13 或更高版本。打开 DMG 后，将 `MD.app` 拖到“应用程序”文件夹。此版本未经 Apple 公证，系统可能阻止首次打开。项目已在 GitHub Actions 上完成[两种芯片的自动化测试](https://github.com/AkiNariT/Markdown-Editor-Mindmap/blob/v0.1.31/docs/VALIDATION-0.1.31-MACOS.md)，尚未在个人 Mac 上实测。
+
+## Windows 更新
 
 **0.1.32 Windows 公开预览版：** 新增在 Markdown 编辑模式中 Ctrl+V 粘贴截图或拖入图片。支持 PNG、JPEG、GIF、WebP，一次最多 10 张、单张 20 MiB、合计 50 MiB。草稿可先插图再保存；首次保存自动建立同名 `.assets` 文件夹，分享时与 `.md` 一并提供。图片保存在本机，不上传。详见 [图片粘贴与拖入说明](docs/IMAGE-PASTE.md) 和 [本版验证记录](docs/VALIDATION-0.1.32.md)。
 
@@ -43,8 +59,6 @@ Markdown-Editor-Mindmap（简称 MD）是一款极简的 Markdown 桌面阅读�
 单文件版注册的是你保存的外层 EXE；“复制程序路径”也复制这个文件的位置。
 
 检查更新：打开 **更多操作（…）→ 检查更新**，或 **设置 → 检查更新**，在弹窗中点击检查。应用仅在你手动检查时读取本仓库的公开 GitHub 发布信息（包括公开预览版），显示当前版本、最新兼容 Windows x64 版本及纯文本更新说明。点击发布页按钮会在外部浏览器打开已核对的官方发布页；下载后按上面的步骤升级。应用不会在后台自动检查，也不会自动下载、安装或重启。关闭弹窗后可继续编辑和保存文档。
-
-**macOS 独立预览包见 [0.1.31 发布页](https://github.com/AkiNariT/Markdown-Editor-Mindmap/releases/tag/v0.1.31)，尚未经过 Mac 实机验证。** 本次 0.1.32 更新针对 Windows，不更新 Mac 下载包，也不代表 Mac 兼容性已经确认。
 
 ## 开发构建中的三个新功能
 
