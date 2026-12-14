@@ -123,6 +123,56 @@ test('connection labels follow node motion and scale with the existing world', (
   } finally { f.close(); }
 });
 
+test('a selected connection cannot operate on an unrelated file or subtree via the toolbar', () => {
+  const initial = data();
+  initial.nodes.push({ id: 'c', parent: 'root', text: '文件', file: 'note.md', collapsed: false },
+    { id: 'd', parent: 'c', text: '下级', file: null, collapsed: false });
+  const f = setup({ onOpen() {}, onLink() {} }, initial), { view } = f;
+  try {
+    node(view, 'c').click();
+    const before = view.getText();
+    hit(view).dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+    button(view, '取消关联').click();
+    assert.equal(view.getData().nodes.find(n => n.id === 'c').file, 'note.md');
+    for (const name of ['关联 Markdown', '打开文件', '取消关联', '折叠']) {
+      assert.equal(button(view, name).disabled, true, name);
+    }
+    assert.equal(view.getText(), before);
+    canvas(view).dispatchEvent(new dom.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    assert.ok(view.host.querySelector('[data-action="delete-connection"]'));
+    node(view, 'c').dispatchEvent(new dom.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    assert.ok(view.host.querySelector('[data-action="delete"]'));
+    node(view, 'c').click();
+    assert.equal(button(view, '取消关联').disabled, false);
+    button(view, '取消关联').click();
+    assert.equal(view.getData().nodes.find(n => n.id === 'c').file, null);
+  } finally { f.close(); }
+});
+
+test('toolbar deletion targets the selected relation just like Delete, including after undo', () => {
+  const initial = data();
+  initial.version = 4; initial.connections[0].label = '说明';
+  initial.nodes.push({ id: 'c', parent: 'root', text: '保留', file: null, collapsed: false });
+  const f = setup({}, initial), { view } = f;
+  try {
+    node(view, 'c').click();
+    view.host.querySelector('[data-connection-label="edge"]').click();
+    button(view, '删除').click();
+    assert.equal(view.host.querySelector('.mindmap-confirm').hidden, true);
+    assert.deepEqual(view.getData().nodes, initial.nodes);
+    assert.equal(view.getData().connections.length, 0);
+    assert.equal(view.undo(), true);
+    assert.equal(labelInput(view).value, '说明');
+    canvas(view).dispatchEvent(new dom.window.KeyboardEvent('keydown', { bubbles: true, key: 'Delete' }));
+    assert.equal(view.getData().connections.length, 0);
+    assert.deepEqual(view.getData().nodes, initial.nodes);
+    view.undo(); node(view, 'root').click(); dbl(hit(view)); labelInput(view).blur();
+    assert.equal(button(view, '删除').disabled, false, 'the root cannot be deleted, its connection can');
+    button(view, '删除').click();
+    assert.equal(view.getData().connections.length, 0);
+  } finally { f.close(); }
+});
+
 test('adding a node from a connection selection opens node editing and undo restores the connection inspector', () => {
   const f = setup(), { view } = f;
   try {

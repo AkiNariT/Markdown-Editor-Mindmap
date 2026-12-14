@@ -5,6 +5,16 @@ const { rebaseImages } = imageHelpers;
 test('Save As rebases inline destination without replacing matching alt text', () => {
   assert.equal(rebaseImages('![pic.png](pic.png)\n', 'C:/notes', 'C:/notes/copy'), '![pic.png](../pic.png)\n');
 });
+test('Save As matches entire angle destinations including spaces, closing parentheses and reference definitions', () => {
+  const text = '![a](pic.png) ![b](<pic.png 2.png>) ![c](<pic.png)3.png>) ![d][img]\r\n\r\n[img]: <pic.png 4.png> "title"\r\n';
+  const expected = '![a](../pic.png) ![b](<../pic.png%202.png>) ![c](<../pic.png%293.png>) ![d][img]\r\n\r\n[img]: <../pic.png%204.png> "title"\r\n';
+  assert.equal(rebaseImages(text, 'C:/notes', 'C:/notes/copy'), expected);
+});
+test('a longer angle destination cannot consume the title of a shorter unbracketed image', () => {
+  const text = '![long](<pic.png (title)>) ![short](pic.png (title))';
+  const expected = '![long](<../pic.png%20%28title%29>) ![short](../pic.png (title))';
+  assert.equal(rebaseImages(text, 'C:/notes', 'C:/notes/copy'), expected);
+});
 test('Save As rebases reference-style image definitions while preserving markup', () => {
   assert.equal(rebaseImages('![示例][img]\n\n[img]: assets/pic.png "标题"\n', 'C:/notes', 'C:/notes/copy'), '![示例][img]\n\n[img]: ../assets/pic.png "标题"\n');
 });

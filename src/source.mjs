@@ -85,22 +85,24 @@ export function createSourceEditor(onInput) {
   refresh();
   return { host, input, refresh,
     destroy: unsubscribeLocale,
-    rewriteSavedImages(replacements) {
-      if (!replacements.size) return;
+    rewriteSavedImages(replacements, imageHistoryBase) {
+      if (!replacements.size && !imageHistoryBase) return;
       // Relocate only Markdown image destinations, across the current buffer
       // and both history stacks. A save is not itself an undoable edit.
-      function rewrite(value) {
+      function rewrite(value, oldBase) {
+        if (!value.text.includes('![')) return;
         const header = splitFrontmatter(value.text), prefix = header?.prefix || '';
         const body = header ? header.body : value.text;
         const rewritten = rewriteImageDestinations(body, replacements, (start, end, length) => {
           const from = prefix.length + start, to = prefix.length + end;
           const map = pos => pos <= from ? pos : pos >= to ? pos + length - (to - from) : from + Math.min(pos - from, length);
           value.start = map(value.start); value.end = map(value.end);
-        });
+        }, oldBase);
         value.text = prefix + rewritten;
       }
       const live = snapshot();
-      for (const entry of [...undoStack, ...redoStack, live]) rewrite(entry);
+      for (const entry of [...undoStack, ...redoStack]) rewrite(entry, imageHistoryBase);
+      if (replacements.size) rewrite(live);
       if (input.value !== live.text) {
         input.value = live.text; input.setSelectionRange(live.start, live.end);
         input.scrollTop = live.scrollLine * lineHeight(); input.scrollLeft = live.left;

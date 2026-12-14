@@ -11,7 +11,7 @@ export function checkpointDraft(text) {
 }
 
 export function createCheckpointController({ collect, write, onState = () => {}, delay = 500, interval = 2000 }) {
-  let stopped = false, pending = false, running = null, timer, signature;
+  let stopped = false, pending = false, forceNext = false, running = null, timer, signature;
   async function drain() {
     do {
       pending = false;
@@ -20,9 +20,11 @@ export function createCheckpointController({ collect, write, onState = () => {},
         const value = collect();
         if (value == null) continue;
         const next = JSON.stringify(value);
-        if (next === signature) continue;
+        if (!forceNext && next === signature) continue;
+        forceNext = false;
         onState('saving');
         await write(value);
+        if (forceNext) continue;
         signature = next;
         onState('saved');
       } catch (error) { signature = undefined; onState('error', error); }
@@ -35,7 +37,8 @@ export function createCheckpointController({ collect, write, onState = () => {},
     if (!running) running = drain().finally(() => { running = null; if (pending && !stopped) return flush(); });
     return running;
   }
-  function schedule() {
+  function schedule({ force = false } = {}) {
+    if (force) forceNext = true;
     if (!stopped && !timer) timer = setTimeout(flush, delay);
   }
   const ticker = interval > 0 ? setInterval(flush, interval) : undefined;

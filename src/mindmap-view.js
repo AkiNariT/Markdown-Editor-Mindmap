@@ -2,7 +2,7 @@ import { t, onLocaleChange } from './i18n.mjs';
 import { validateMindmap, serializeMindmap } from './mindmap.mjs';
 import { applyNodeAppearance } from './mindmap-appearance.mjs';
 import { nodePalettes, createNodeArtwork } from './mindmap-themes.mjs';
-import { createMindmapRouter } from './mindmap-routing.mjs';
+import { createMindmapRouter, connectionRouteOptions } from './mindmap-routing.mjs';
 import { createMindmapSnapper } from './mindmap-snapping.mjs';
 import { layoutMindmap, measureNode } from './mindmap-layout.mjs';
 
@@ -42,7 +42,7 @@ export function createMindmapView(initialData, options = {}) {
   const toolbar = document.createElement('div'); toolbar.className = 'mindmap-toolbar'; toolbar.setAttribute('aria-label', t('思维导图工具'));
   const editorRow = document.createElement('div'); editorRow.className = 'mindmap-editor-row';
   const label = document.createElement('label'); label.className = 'mindmap-text-label'; label.textContent = t('节点');
-  const input = document.createElement('input'); input.className = 'mindmap-text-input'; input.setAttribute('aria-label', t('节点文字')); input.maxLength = 500; input.spellcheck = false; input.autocomplete = 'off';
+  const input = document.createElement('textarea'); input.rows = 1; input.wrap = 'off'; input.className = 'mindmap-text-input'; input.setAttribute('aria-label', t('节点文字')); input.maxLength = 500; input.spellcheck = false; input.autocomplete = 'off';
   label.append(input);
   const paletteControls = document.createElement('div'); paletteControls.className = 'mindmap-palette-controls'; paletteControls.setAttribute('role', 'group'); paletteControls.setAttribute('aria-label', t('节点配色'));
   const paletteLabel = document.createElement('span'); paletteLabel.className = 'mindmap-palette-label'; paletteLabel.textContent = t('配色'); paletteControls.append(paletteLabel);
@@ -240,7 +240,9 @@ export function createMindmapView(initialData, options = {}) {
     visit(id); return ids;
   }
   function requestDelete() {
-    if (!editable || locked || composing || selectedNodes.size !== 1 || selected === data.root) return;
+    if (!editable || locked || composing) return;
+    if (selectedConnection) return deleteConnection();
+    if (selectedNodes.size !== 1 || selected === data.root) return;
     finishText(); deleteTarget = selected;
     refreshDeleteMessage();
     confirmation.hidden = false; cancelButton.focus({ preventScroll: true });
@@ -428,7 +430,6 @@ export function createMindmapView(initialData, options = {}) {
     if (event.isComposing || composing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || !editable || locked || drag) return;
     if (event.target.closest('.mindmap-file, .mindmap-fold')) return;
     if (event.key === 'F2') { event.preventDefault(); if (selectedConnection) editConnection(); else editSelected(); }
-    else if ((event.key === 'Delete' || event.key === 'Backspace') && selectedConnection) { event.preventDefault(); deleteConnection(); }
     else if (event.key === 'Tab') { event.preventDefault(); addNode(false); }
     else if (event.key === 'Enter') { event.preventDefault(); addNode(true); }
     else if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); requestDelete(); }
@@ -441,8 +442,9 @@ export function createMindmapView(initialData, options = {}) {
     const current = node(selected);
     if (!current) return;
     const multiple = selectedNodes.size > 1;
-    editorRow.hidden = !editable || multiple || Boolean(connection(selectedConnection));
     const currentConnection = connection(selectedConnection);
+    const singleNode = !multiple && !currentConnection;
+    editorRow.hidden = !editable || !singleNode;
     connectionRow.hidden = !currentConnection;
     connectionInput.readOnly = !editable || locked;
     if (!composing && connectionInput.value !== (currentConnection?.label || '')) connectionInput.value = currentConnection?.label || '';
@@ -463,7 +465,7 @@ export function createMindmapView(initialData, options = {}) {
     compactButton.disabled = !editable || locked || composing || !data.nodes.some(item => item.offset);
     exportButton.disabled = locked || composing || !options.onExport; exportConfirm.disabled = locked || composing || !options.onExport;
     for (const control of [exportFormat, exportPreset, exportScope, exportCancel]) control.disabled = locked || composing;
-    openButton.hidden = !editable && !current.file;
+    openButton.hidden = !editable && (!singleNode || !current.file);
     input.readOnly = !editable || locked;
     if (!composing && input.value !== current.text) input.value = current.text;
     for (const palette of nodePalettes) {
@@ -479,11 +481,11 @@ export function createMindmapView(initialData, options = {}) {
     themeInput.disabled = !editable || locked || composing; themeInput.value = legacyShapes ? 'legacy' : data.theme || 'classic';
     detail.textContent = current.file ? fileName(current.file) : ''; detail.title = current.file || ''; detail.hidden = !current.file;
     childButton.disabled = !editable || locked || multiple; siblingButton.disabled = !editable || locked || multiple || current.parent === null;
-    deleteButton.disabled = !editable || locked || multiple || current.id === data.root;
-    linkButton.disabled = !editable || locked || multiple || pendingLink || !options.onLink;
-    openButton.disabled = locked || multiple || !current.file || !options.onOpen;
-    unlinkButton.disabled = !editable || locked || multiple || !current.file;
-    collapseButton.disabled = locked || multiple || !data.nodes.some(item => item.parent === current.id);
+    deleteButton.disabled = !editable || locked || composing || (!currentConnection && (multiple || current.id === data.root));
+    linkButton.disabled = !editable || locked || !singleNode || pendingLink || !options.onLink;
+    openButton.disabled = locked || !singleNode || !current.file || !options.onOpen;
+    unlinkButton.disabled = !editable || locked || !singleNode || !current.file;
+    collapseButton.disabled = locked || !singleNode || !data.nodes.some(item => item.parent === current.id);
     centerButton.disabled = locked; confirmButton.disabled = !editable || locked;
     cancelButton.disabled = locked;
     collapseButton.textContent = t(isCollapsed(current) ? '展开' : '折叠'); collapseButton.setAttribute('aria-label', collapseButton.textContent);
@@ -593,7 +595,7 @@ export function createMindmapView(initialData, options = {}) {
     for (const connection of data.connections || []) {
       const from = positions.get(connection.from), to = positions.get(connection.to);
       if (!from || !to) continue;
-      const route = routeBetween(connection.from, connection.to, { lineStyle: data.lineStyle, bow: 32 });
+      const route = routeBetween(connection.from, connection.to, connectionRouteOptions(connection, byId, data.lineStyle));
       const curve = route.d;
       const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
       path.classList.add('mindmap-connection'); path.classList.toggle('mindmap-connection-selected', connection.id === selectedConnection);
@@ -926,7 +928,7 @@ export function createMindmapView(initialData, options = {}) {
     const connection = event.target.closest('[data-connection-id]');
     const card = event.target.closest('[data-node-card]');
     if (card) select(card.dataset.nodeCard, true, { preserve: true });
-    showMenu(event, connection?.dataset.connectionId);
+    showMenu(event, connection?.dataset.connectionId ?? selectedConnection);
   });
   function outsidePointer(event) {
     if (contextMenu && !contextMenu.contains(event.target)) closeMenu();

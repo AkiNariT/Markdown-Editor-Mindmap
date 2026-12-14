@@ -25,13 +25,13 @@ test('mind map language switches update existing and background UI without repla
   document.body.append(view.host);
   try {
     node(view, 'child').click();
-    const input = view.host.querySelector('input'); input.focus(); input.value = '用户文字'; input.dispatchEvent(new dom.window.InputEvent('input', { bubbles: true }));
+    const input = view.host.querySelector('.mindmap-text-input'); input.focus(); input.value = '用户文字'; input.dispatchEvent(new dom.window.InputEvent('input', { bubbles: true }));
     input.setSelectionRange(1, 3); input.scrollLeft = 20;
     const canvas = view.host.querySelector('.mindmap-canvas'); canvas.scrollLeft = 123; canvas.scrollTop = 234;
     const original = view.getText(), selected = view.captureSessionState().selected, count = changes;
     setLocale('en');
     assert.ok(button(view, 'Link Markdown')); assert.ok(button(background, 'Child topic'));
-    assert.equal(view.host.querySelector('input'), input); assert.equal(input.value, '用户文字');
+    assert.equal(view.host.querySelector('.mindmap-text-input'), input); assert.equal(input.value, '用户文字');
     assert.equal(input.selectionStart, 1); assert.equal(input.selectionEnd, 3); assert.equal(input.scrollLeft, 20);
     assert.equal(canvas.scrollLeft, 123); assert.equal(canvas.scrollTop, 234);
     assert.equal(view.getText(), original); assert.equal(changes, count); assert.equal(view.captureSessionState().selected, selected);

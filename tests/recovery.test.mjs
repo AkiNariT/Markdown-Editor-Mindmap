@@ -12,6 +12,34 @@ async function fixture(t) {
   return { directory, store: createRecoveryStore(directory) };
 }
 
+test('unchanged files occupy one copy in the recovery budget and on disk', async t => {
+  const { directory, store } = await fixture(t);
+  const content = 'a'.repeat(7 * 1024 * 1024);
+  const entries = Array.from({ length: 10 }, (_, i) => ({
+    ...baseline, id: String(i), path: join(directory, i + '.md'), content, draft: content,
+  }));
+  assert.equal(normalizeSession(session(entries)).documents.length, 10);
+  const original = { ...baseline, path: join(directory, 'doc.md') };
+  const records = new Map([[original.id, original]]);
+  await persistCheckpoint(records, { documents: [{ id: original.id, draft: original.content, dirty: false, viewState: { zoom: 120 } }] },
+    entries => store.save(session(entries)));
+  const [saved] = JSON.parse(await readFile(join(directory, 'session.json'), 'utf8')).documents;
+  assert.equal(saved.content, baseline.content);
+  assert.equal(saved.draft, undefined);
+  assert.equal(saved.viewState.zoom, 120);
+  assert.equal(normalizeSession(session([{ ...original, dirty: true, draft: '' }])).documents[0].draft, '');
+});
+
+test('clean saved maps keep the original relative links without an absolute-path duplicate', () => {
+  const map = { ...baseline, type: 'mindmap', path: join(process.cwd(), 'map.mdmap'),
+    content: JSON.stringify({ nodes: [{ file: 'a.md' }] }),
+    draft: JSON.stringify({ nodes: [{ file: join(process.cwd(), 'a.md') }] }) };
+  const [clean] = normalizeSession(session([map])).documents;
+  assert.equal(clean.content, map.content);
+  assert.equal(clean.draft, undefined);
+  assert.equal(normalizeSession(session([{ ...map, dirty: true }])).documents[0].draft, map.draft);
+});
+
 test('a durable checkpoint preserves invalid source drafts separately from originals', async t => {
   const { directory, store } = await fixture(t);
   const original = join(directory, 'SKILL.md'); await writeFile(original, '# 原文\r\n');

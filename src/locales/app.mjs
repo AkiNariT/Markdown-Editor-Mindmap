@@ -139,6 +139,8 @@ export default {
   "未保存": "Unsaved",
   "已保存": "Saved",
   "备份失败": "Backup failed",
+  "文件已保存。": "File saved.",
+  "恢复备份失败，将自动重试。": "Recovery backup failed. It will be retried automatically.",
   "正在备份…": "Backing up…",
   "草稿已备份": "Draft backed up",
   "会话已保留": "Session saved",

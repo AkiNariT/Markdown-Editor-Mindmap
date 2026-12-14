@@ -21,6 +21,7 @@
     "test:tabs": "node tests/tabs.cjs",
     "test:writing": "node tests/writing-continuity.cjs",
     "test:source": "node tests/source.cjs",
+    "test:save-as": "node tests/save-as.cjs",
     "test:zoom": "node tests/zoom.cjs",
     "test:compare": "node tests/compare.cjs",
     "test:typing-preview": "node tests/typing-preview.cjs",

@@ -6,8 +6,34 @@ export function imageDestinations(content) {
   return [...destinations];
 }
 
-export function rewriteImageDestinations(content, replacements, onEdit) {
-  if (!replacements.size) return content;
+export function encodeImagePath(relative) {
+  return relative.split('/').map(part => encodeURIComponent(part).replace(/[()]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase())).join('/');
+}
+
+// The main process maps images in the saved document. An earlier edit can
+// contain additional images, relative to the document's previous directory.
+export function historyImageDestination(href, replacements, imageHistoryBase) {
+  if (replacements.has(href)) return replacements.get(href);
+  if (!imageHistoryBase || !href || /^[a-z][a-z0-9+.-]*:/i.test(href)) return href;
+  let source;
+  try { source = decodeURIComponent(href); } catch { return href; }
+  if (/^(?:[/\\]|[a-z]:)/i.test(source)) return href;
+  const parts = imageHistoryBase.replace(/\/+$/, '').split('/');
+  // A move across drives can return a drive or share root instead of "..".
+  const root = /^[a-z]:$/i.test(parts[0]) ? 1 : imageHistoryBase.startsWith('//') ? 4 : 0;
+  for (const part of source.split(/[/\\]/)) {
+    if (!part || part === '.') continue;
+    if (part === '..') {
+      if (parts.length > root && parts.at(-1) !== '..') { parts.pop(); continue; }
+      if (root) continue;
+    }
+    parts.push(part);
+  }
+  return encodeImagePath(parts.join('/'));
+}
+
+export function rewriteImageDestinations(content, replacements, onEdit, imageHistoryBase) {
+  if (!replacements.size && !imageHistoryBase) return content;
   const original = content, crlf = [];
   for (const match of content.matchAll(/\r\n/g)) crlf.push(match.index - crlf.length);
   content = content.replace(/\r\n?/g, '\n');
@@ -20,7 +46,8 @@ export function rewriteImageDestinations(content, replacements, onEdit) {
   let marker = '-md-image-rewrite-';
   while (content.includes(marker)) marker += 'x';
   for (const href of imageDestinations(content)) {
-    if (!href || !replacements.has(href)) continue;
+    const destination = historyImageDestination(href, replacements, imageHistoryBase);
+    if (!href || destination === href) continue;
     // Marked removes Markdown punctuation escapes from hrefs. Match either
     // source spelling, retaining the exact original range for the final edit.
     const rawHref = [...href].map(character => {
@@ -33,9 +60,12 @@ export function rewriteImageDestinations(content, replacements, onEdit) {
     ];
     for (const pattern of patterns) for (const match of content.matchAll(pattern)) {
       const from = match.index + match[1].length, to = from + match[2].length;
+      // In <...> a space or ")" can be part of the filename. In a bare
+      // destination whitespace starts a separate title, never a longer path.
+      if (match[1].endsWith('<') ? content[to] !== '>' : /[ \t\n]/.test(match[2])) continue;
       if (candidates.has(from)) continue;
       const suffix = marker + candidates.size;
-      candidates.set(from, { from, to, text: replacements.get(href), suffix, probeHref: href + suffix });
+      candidates.set(from, { from, to, text: destination, suffix, probeHref: href + suffix });
     }
   }
   const edits = [...candidates.values()].sort((a, b) => b.from - a.from);

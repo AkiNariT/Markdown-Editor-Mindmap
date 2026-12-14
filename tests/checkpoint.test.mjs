@@ -10,6 +10,37 @@ test('checkpoint payloads keep the exact UTF-8 limit and omit the oversized text
   assert.deepEqual(checkpointDraft('a'.repeat(limit + 1)), { draftTooLarge: true });
 });
 
+test('a failed Save As recovery write retries even when only the main-process path changed', async () => {
+  let path = 'A.md';
+  const saved = [];
+  const controller = createCheckpointController({ interval: 0, collect: () => ({ draft: 'same', dirty: false }),
+    write: async () => { saved.push(path); } });
+  try {
+    await controller.flush();
+    path = 'B.md';
+    controller.schedule({ force: true });
+    await controller.flush();
+    await controller.flush();
+    assert.deepEqual(saved, ['A.md', 'B.md']);
+  } finally { controller.stop(); }
+});
+
+test('a forced recovery retry survives completion of an earlier write', async () => {
+  let path = 'A.md', release;
+  const saved = [];
+  const controller = createCheckpointController({ interval: 0, collect: () => ({ draft: 'same', dirty: false }),
+    write: async () => { saved.push(path); if (saved.length === 1) await new Promise(resolve => { release = resolve; }); } });
+  try {
+    const previous = controller.flush();
+    path = 'B.md';
+    controller.schedule({ force: true });
+    release();
+    await previous;
+    await controller.flush();
+    assert.deepEqual(saved, ['A.md', 'B.md']);
+  } finally { controller.stop(); }
+});
+
 test('a flush arriving while an unchanged drain is completing still persists its latest snapshot', async () => {
   let value = 0; const written = [];
   const controller = createCheckpointController({ collect: () => ({ value }), write: async snapshot => { written.push(snapshot.value); }, interval: 0 });

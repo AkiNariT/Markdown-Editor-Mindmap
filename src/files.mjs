@@ -1,7 +1,7 @@
 import { t } from './i18n.mjs';
 import { readFile, open, rename, unlink, stat } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
-import { dirname, basename, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { execFile } from 'node:child_process';
 export const MAX_DOCUMENT_BYTES = 8 * 1024 * 1024;
 const fingerprint = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -74,18 +74,21 @@ export async function writeDocument(path, content, expectedFingerprint) {
     if (current !== expectedFingerprint) throw new Error(t('文件已被外部修改或删除。请另存为，避免覆盖其他修改。'));
   };
   await verify();
-  const temporary = join(dirname(path), `.${basename(path)}.${randomUUID()}.tmp`);
-  let handle;
+  // Keep the temporary name short even for a 255-character destination.
+  const temporary = join(dirname(path), `.md-${randomUUID()}.tmp`);
+  let handle, ownsTemporary = false;
   try {
     handle = await open(temporary, 'wx');
+    ownsTemporary = true;
     await handle.writeFile(content, 'utf8');
     await handle.sync();
     await handle.close(); handle = null;
     await verify();
     await rename(temporary, path);
+    ownsTemporary = false;
   } finally {
     if (handle) await handle.close().catch(() => {});
-    await unlink(temporary).catch(error => { if (error.code !== 'ENOENT') console.error(t('临时文件清理失败'), error.code); });
+    if (ownsTemporary) await unlink(temporary).catch(error => { if (error.code !== 'ENOENT') console.error(t('临时文件清理失败'), error.code); });
   }
   return { path, content, fingerprint: fingerprint(Buffer.from(content, 'utf8')) };
 }

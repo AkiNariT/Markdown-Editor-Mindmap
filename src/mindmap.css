@@ -10,6 +10,7 @@
 .mindmap-editor-row{display:flex;align-items:center;flex-wrap:wrap;gap:12px;flex-shrink:0;min-width:0;padding:10px 24px;border-bottom:1px solid var(--border);background:var(--paper)}
 .mindmap-text-label{display:flex;align-items:center;gap:12px;flex:1;min-width:150px;color:var(--muted);font-size:11px;white-space:nowrap}
 .mindmap-text-input,.mindmap-note-input{display:block;flex:1;min-width:0;width:100%;height:32px;padding:5px 9px;border:1px solid var(--border);border-radius:5px;background:var(--bg);color:var(--text);font:inherit;font-size:13px;outline:none}
+.mindmap-text-input{resize:none;field-sizing:content;height:auto;min-height:32px;max-height:80px;line-height:20px;overflow-x:hidden;scrollbar-width:thin}
 .mindmap-text-input[readonly],.mindmap-note-input[readonly]{border-color:transparent;background:transparent;cursor:default}
 .mindmap-palette-controls{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0}
 .mindmap-palette-label{color:var(--muted);font-size:11px;margin-right:3px;white-space:nowrap}

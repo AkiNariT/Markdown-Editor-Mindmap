@@ -42,6 +42,46 @@ test('saving relocates image destinations and cursor offsets through both source
   assert.equal(source.input.selectionStart, saved.length);
 });
 
+test('Save As rebases images present only in undo and redo while leaving the saved buffer alone', t => {
+  const heading = '# Note\n\n';
+  const original = heading + '![deleted](pic.png)';
+  const source = setup(t, original);
+  source.input.setSelectionRange(heading.length, original.length);
+  source.replaceSelection('');
+  source.replaceSelection('![future](../future%20photo.png)');
+  source.undo();
+
+  source.rewriteSavedImages(new Map(), '..');
+  assert.equal(source.getText(), heading);
+  assert.equal(source.undo(), true);
+  assert.equal(source.getText(), heading + '![deleted](../pic.png)');
+  assert.equal(source.input.selectionStart, heading.length);
+  assert.equal(source.input.selectionEnd, source.getText().length);
+  assert.equal(source.redo(), true);
+  assert.equal(source.getText(), heading);
+  assert.equal(source.redo(), true);
+  assert.equal(source.getText(), heading + '![future](../../future%20photo.png)');
+});
+
+test('Save As rebases only local Markdown destinations from old snapshots without double encoding', t => {
+  const header = '---\nlabel: "![x](pic.png)"\n---\n\n';
+  const examples = '\n\n`![code](pic.png)` ![remote](https://example.org/a.png) ![invalid](bad%ZZ.png) ![root](/foo.png)';
+  const source = setup(t, header + '![x](<pic (1).png>) ![other](../foo.png) ![live](a.png)' + examples);
+  source.setText('![live](a.png)', { record: true });
+  source.rewriteSavedImages(new Map([['a.png', '../my%20notes/a.png']]), '../my notes');
+  assert.equal(source.getText(), '![live](../my%20notes/a.png)');
+  source.undo();
+  assert.equal(source.getText(), header + '![x](<../my%20notes/pic%20%281%29.png>) ![other](../foo.png) ![live](../my%20notes/a.png)' + examples);
+});
+
+test('Save As keeps the source drive when only a history snapshot references an image', t => {
+  const source = setup(t, '![x](assets/pic.png)');
+  source.setText('', { record: true });
+  source.rewriteSavedImages(new Map(), 'D:/my notes');
+  source.undo();
+  assert.equal(source.getText(), '![x](D%3A/my%20notes/assets/pic.png)');
+});
+
 test('source replacement keeps context and scroll while refreshing once before notifying the document', t => {
   const changes = [];
   const source = setup(t, 'one SELECT tail', context => changes.push({

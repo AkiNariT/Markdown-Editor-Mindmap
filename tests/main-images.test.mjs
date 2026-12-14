@@ -28,7 +28,7 @@ async function fixture(t) {
         doc = record; documents.set(record.id, record);
       },
       add(record) { documents.set(record.id, record); },
-      closeDocument, sessionSnapshot,
+      closeDocument, sessionSnapshot, renameDocument,
       saveFromTab: typeof saveFromTab === 'function' ? saveFromTab : undefined,
       setFiles(value) { files = value; },
       setCloseServices(services) { askCloseState = async () => {}; recoveryStore = services.recoveryStore; saveWindowPlacement = services.saveWindowPlacement || (async () => {}); },
@@ -57,6 +57,55 @@ async function savedTabFiles(t, count = 2) {
   }
   return { ...fx, tabs };
 }
+
+test('Save As reports the committed path even when recovery fails, then saves to that path', async t => {
+  const { directory, record, hooks, electron } = await savedTabFiles(t, 1);
+  const from = record.path, to = path.join(directory, 'copy.md');
+  electron.dialog.showSaveDialog = async () => ({ canceled: false, filePath: to });
+  let fail = true;
+  const recoveryStore = recoveryModule.createRecoveryStore(path.join(directory, 'profile'), {
+    renameFile: async (source, target) => {
+      if (fail) throw Object.assign(new Error('disk-full'), { code: 'ENOSPC' });
+      await fs.rename(source, target);
+    }
+  });
+  hooks.setCloseServices({ recoveryStore });
+  const first = await hooks.saveFromTab(record.id, 'first', true, true);
+  assert.equal(first.path, to);
+  assert.equal(first.dirty, false);
+  assert.equal(first.recoveryError, 'disk-full');
+  assert.equal(await fs.readFile(to, 'utf8'), 'first');
+  fail = false;
+  const next = await hooks.saveFromTab(record.id, 'second', false, true);
+  assert.equal(next.recoveryError, undefined);
+  assert.equal((await recoveryStore.load()).session.documents[0].path, to);
+  assert.equal(await fs.readFile(to, 'utf8'), 'second');
+  assert.equal(await fs.readFile(from, 'utf8'), 'A original\r\n');
+});
+
+test('Save As returns the old image base for undo even after the last image was removed', async t => {
+  const { directory, record, hooks, electron } = await savedTabFiles(t, 1);
+  const target = path.join(directory, 'sub', 'copy.md');
+  await fs.mkdir(path.dirname(target));
+  electron.dialog.showSaveDialog = async () => ({ filePath: target });
+  const first = await hooks.saveFromTab(record.id, '# No images\n', true, true);
+  assert.equal(first.imageHistoryBase, '..');
+  assert.equal(first.imageReplacements, undefined);
+  const second = await hooks.saveFromTab(record.id, '# Next\n', false, true);
+  assert.equal(second.imageHistoryBase, undefined);
+});
+
+test('renaming an existing file reports its new name even if the session backup fails', { skip: process.platform !== 'win32' }, async t => {
+  const { directory, record, hooks } = await savedTabFiles(t, 1);
+  const original = record.path, target = path.join(directory, 'renamed.md');
+  hooks.setCloseServices({ recoveryStore: { save: async () => { throw new Error('backup unavailable'); } } });
+  const result = await hooks.renameDocument(record.id, 'renamed.md');
+  assert.equal(result.renamedFrom, original);
+  assert.equal(result.path, target);
+  assert.equal(result.recoveryError, 'backup unavailable');
+  assert.equal(await fs.readFile(target, 'utf8'), 'A original\r\n');
+  await assert.rejects(fs.stat(original), { code: 'ENOENT' });
+});
 
 test('a failed close keeps the tab active and a subsequent save writes only its own file', async t => {
   for (const failedFile of ['session.backup.json', 'session.json']) await t.test(failedFile, async t => {

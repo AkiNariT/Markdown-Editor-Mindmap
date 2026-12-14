@@ -36,6 +36,19 @@ async function readZip(target) {
   return entries;
 }
 
+test('packaged images sharing a filename prefix resolve independently in either source order', async t => {
+  const base = await fixture(t), file = path.join(base, 'note.md');
+  for (const name of ['pic.png', 'pic.png 2.png']) await fs.writeFile(path.join(base, name), png);
+  for (const parts of [['![short](pic.png)', '![long](<pic.png 2.png>)'], ['![long](<pic.png 2.png>)', '![short](pic.png)']]) {
+    const plan = await prepareShareBundle({ type: 'markdown', path: file, content: parts.join('\n\n') });
+    assert.deepEqual(plan.warnings, []);
+    const note = plan.entries.find(entry => entry.name === 'note.md').content;
+    assert.match(note, /!\[short\]\(assets\/pic\.png\)/);
+    assert.match(note, /!\[long\]\(<assets\/pic\.png%202\.png>\)/);
+    assert.deepEqual(plan.entries.filter(entry => entry.image).map(entry => entry.name).sort(), ['assets/pic.png', 'assets/pic.png 2.png']);
+  }
+});
+
 test('copied heading links still resolve after image paths change, including a uniquely relocated live section', async t => {
   const base = await fixture(t), note = path.join(base, 'book.md'), file = path.join(base, 'map.mdmap');
   const original = '# Book\n\n## Details\n\nOther\n\n## Details\n\n![diagram](image.png)\n\n## Twin\nSame\n## Twin\nSame\n';

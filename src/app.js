@@ -1,4 +1,4 @@
-import { createEditor, imageRangeInCode, insertEditorImages, editorLinkTarget, applyEditorLink } from './editor.js';
+import { createEditor, imageRangeInCode, insertEditorImages, editorLinkTarget, applyEditorLink, rewriteEditorImageHistory } from './editor.js';
 import { imageFilesFromTransfer, protectTextInputImagePaste, readImagePayloads, imageMarkdown, importAtTarget, imageURLForDocument } from './image-transfer.mjs';
 import { safeLink, detectUnsupported } from './document.mjs';
 import { splitFrontmatter, composeMarkdown } from './frontmatter.mjs';
@@ -114,7 +114,8 @@ function collectRecovery() {
   if (!loaded || !current || closing || hasComposition()) return null;
   stashActive();
   return { activeId: current.id, documents: [...sessions.values()].map(state => ({
-    id: state.current.id, ...checkpointDraft(sessionContent(state, false)), dirty: Boolean(state.dirty || (!state.current.path && state.current.namedDraft)),
+    id: state.current.id, ...checkpointDraft(state.current.path && !state.dirty ? state.current.content : sessionContent(state, false)),
+    dirty: Boolean(state.dirty || (!state.current.path && state.current.namedDraft)),
     visualLossy: Boolean(state.visualLossy), viewState: captureView(state)
   })) };
 }
@@ -728,6 +729,7 @@ async function save(as = false) {
   const result = unpack(await api.save(current.id, content(), as, sourceSafe(sessions.get(current.id))));
   if (result.canceled) return;
   applySaved(result);
+  if (result.recoveryError) return;
   toast(result.mindmapLinkSkipped ? t('文档已保存；原导图或节点已变化，请按需手动关联。') : result.unchanged ? t('没有需要保存的修改') : t('已保存'));
 }
 function writingSurface(state, target) {
@@ -796,12 +798,25 @@ $('name-form').addEventListener('submit', event => {
   action(async () => {
     try {
       const result = unpack(await api.renameDocument(namingId, $('filename').value));
-      applyRenamed(result); $('name-dialog').close(); toast(result.path ? t('文件已重命名') : t('已命名，保存时将沿用此名称'));
+      applyRenamed(result); $('name-dialog').close();
+      const message = result.path ? t('文件已重命名') : t('已命名，保存时将沿用此名称');
+      if (result.recoveryError) showBackupWarning(result.recoveryError, message);
+      else toast(message);
     } catch (error) { $('name-error').textContent = error.message; $('name-error').hidden = false; }
   });
 });
+function showBackupWarning(error, message) {
+  recoveryStatus = 'error'; recoveryFailure = error;
+  updateRecoveryStatus();
+  // A path change may leave the renderer snapshot identical to its previous
+  // successful checkpoint. Retry it even in that case.
+  checkpoint.schedule({ force: true });
+  toast(message + ' ' + t('恢复备份失败，将自动重试。'), true);
+}
 function applySaved(result) {
   stashActive();
+  if (result.recoveryError) showBackupWarning(result.recoveryError,
+    result.mindmapLinkSkipped ? t('文档已保存；原导图或节点已变化，请按需手动关联。') : t('文件已保存。'));
   if (result.linkedMindmap) {
     const { id, nodeId, path } = result.linkedMindmap;
     sessions.get(id)?.map?.attachFile(nodeId, path);
@@ -821,17 +836,21 @@ function applySaved(result) {
     state.source.closeGroup();
     state.source.setText(toSourceText(result.content), { record: true, context: { lossy: false } });
   }
+  rewriteEditorImageHistory(state.editor, replacements, result.imageHistoryBase);
   state.current = result;
-  if (state.previewPending) replacePreview(state, result.content);
+  const rebuiltPreview = state.previewPending;
+  if (rebuiltPreview) replacePreview(state, result.content);
   const saved = closeHistory(state.editor.state.tr);
-  if (replacements.size) {
+  // A rebuilt preview was parsed from the saved file and already has the new
+  // destinations. Applying the map twice could turn A -> B into A -> B -> C.
+  if (replacements.size && !rebuiltPreview) {
     state.editor.state.doc.descendants((node, pos) => {
       if ((node.type.name === 'image' || node.type.name === 'inlineImage') && replacements.has(node.attrs.src)) {
         saved.setNodeAttribute(pos, 'src', replacements.get(node.attrs.src));
       }
     });
-    state.source.rewriteSavedImages(replacements);
   }
+  state.source.rewriteSavedImages(replacements, result.imageHistoryBase);
   state.editor.view.dispatch(saved.setMeta('addToHistory', false).setMeta('preventUpdate', true));
   state.source.setText(toSourceText(result.content), { context: { lossy: false } });
   state.source.closeGroup();

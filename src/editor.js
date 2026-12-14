@@ -3,7 +3,7 @@ import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
 import { Markdown } from '@tiptap/markdown';
 import { TableKit } from '@tiptap/extension-table';
-import { TaskList, TaskItem } from '@tiptap/extension-list';
+import { ORDERED_LIST_MARKER_PATTERN, TaskList, TaskItem } from '@tiptap/extension-list';
 import Image from '@tiptap/extension-image';
 import Link from '@tiptap/extension-link';
 import Paragraph from '@tiptap/extension-paragraph';
@@ -12,7 +12,8 @@ import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
 import { common, createLowlight } from 'lowlight';
 import { safeLink } from './document.mjs';
 import { t, onLocaleChange } from './i18n.mjs';
-import { closeHistory } from '@tiptap/pm/history';
+import { closeHistory, isHistoryTransaction } from '@tiptap/pm/history';
+import { historyImageDestination } from './markdown-image-paths.mjs';
 
 const lowlight = createLowlight(common);
 
@@ -30,6 +31,8 @@ const MarkdownCodeBlock = CodeBlockLowlight.extend({
   },
 });
 
+const orderedMarker = new RegExp('^( {0,3}(?:' + ORDERED_LIST_MARKER_PATTERN + '))([.)])(?=[ \\t])', 'gm');
+
 const MarkdownParagraph = Paragraph.extend({
   parseMarkdown(token, helpers) {
     // Pasted and standalone images are blocks. Images inside prose stay inline.
@@ -39,7 +42,21 @@ const MarkdownParagraph = Paragraph.extend({
     }
     return this.parent(token, helpers);
   },
+  renderMarkdown(node, helpers, context) {
+    // Inline escaping alone leaves literal headings, lists, and rules active
+    // at the start of a paragraph or after a soft or hard line break.
+    return this.parent(node, helpers, context)
+      .replace(/^( {0,3})(?=#{1,6}(?:[ \t]|$)|[-+](?:[ \t]|$)|(?:-(?:[ \t]*-)*|=+)[ \t]*$)/gm, '$1\\')
+      .replace(orderedMarker, '$1\\$2')
+      .replace(/^( {0,3}\d{1,9})([.)])$/gm, '$1\\$2');
+  },
 });
+
+function renderMarkdownLink(node, helpers) {
+  const { href = '', title } = node.attrs;
+  const destination = /[\s()<>\\]/.test(href) ? '<' + href.replace(/[<>\\]/g, '\\$&') + '>' : href;
+  return '[' + helpers.renderChildren(node.content || []) + '](' + destination + markdownTitle(title) + ')';
+}
 
 // Tiptap represents links as text marks, which cannot retain a link around an
 // image when serializing Markdown. Keep the entire linked label as one node.
@@ -52,14 +69,11 @@ const ImageLink = Node.create({
   renderHTML({ HTMLAttributes }) {
     return safeLink(HTMLAttributes.href) ? ['a', HTMLAttributes, 0] : ['span', {}, 0];
   },
-  renderMarkdown(node, helpers) {
-    const { href, title } = node.attrs;
-    const destination = /[\s()<>\\]/.test(href) ? '<' + href.replace(/[<>\\]/g, '\\$&') + '>' : href;
-    return '[' + helpers.renderChildren(node.content || []) + '](' + destination + markdownTitle(title) + ')';
-  },
+  renderMarkdown: renderMarkdownLink,
 });
 
 const MarkdownLink = Link.extend({
+  renderMarkdown: renderMarkdownLink,
   parseMarkdown(token, helpers) {
     const link = this.parent(token, helpers);
     return link.content.some(child => child.type === 'inlineImage')
@@ -165,6 +179,45 @@ export function insertEditorImages(editor, range, images) {
   editor.view.dispatch(closeHistory(editor.state.tr));
 }
 
+// Undo and redo restore the original ProseMirror image nodes. Key their
+// destinations by identity so a new image with the same name is independent.
+const imageHistories = new WeakMap();
+function trackImageHistory(editor) {
+  const images = new WeakMap(), entries = new Set();
+  const release = new FinalizationRegistry(entry => entries.delete(entry));
+  imageHistories.set(editor, entries);
+  function remember(node) {
+    if (!['image', 'inlineImage'].includes(node.type.name) || images.has(node)) return;
+    const entry = { src: node.attrs.src };
+    images.set(node, entry);
+    entries.add(entry);
+    release.register(node, entry);
+  }
+  editor.on('transaction', ({ transaction, appendedTransactions }) => {
+    if (!transaction.docChanged || transaction.getMeta('addToHistory') === false) return;
+    for (const tr of [transaction, ...appendedTransactions]) {
+      tr.mapping.maps.forEach((map, i) => map.forEach((from, to) => {
+        if (to > from) tr.docs[i].nodesBetween(from, to, remember);
+      }));
+    }
+    if (!isHistoryTransaction(transaction) || !entries.size) return;
+    const fix = editor.state.tr;
+    editor.state.doc.descendants((node, pos) => {
+      const entry = images.get(node);
+      if (entry && entry.src !== node.attrs.src) fix.setNodeAttribute(pos, 'src', entry.src);
+    });
+    // A separate transaction keeps the old path out of the opposite stack.
+    if (fix.docChanged) editor.view.dispatch(fix.setMeta('addToHistory', false).setMeta('preventUpdate', true));
+  });
+}
+
+export function rewriteEditorImageHistory(editor, replacements, imageHistoryBase) {
+  if (!replacements.size && !imageHistoryBase) return;
+  for (const entry of imageHistories.get(editor)) {
+    entry.src = historyImageDestination(entry.src, replacements, imageHistoryBase);
+  }
+}
+
 export function createEditor(element, markdown = '', options = {}) {
   const MarkdownImage = Image.extend({
     markdownTokenName: 'blockImage',
@@ -225,6 +278,7 @@ export function createEditor(element, markdown = '', options = {}) {
     ...(options.onUpdate ? { onUpdate: options.onUpdate } : {}),
     ...(options.onSelectionUpdate ? { onSelectionUpdate: options.onSelectionUpdate } : {}),
   });
+  trackImageHistory(editor);
   const unsubscribeLocale = onLocaleChange(() => {
     if (editor.isDestroyed) return;
     // Updating labels in place also leaves an active IME composition untouched.

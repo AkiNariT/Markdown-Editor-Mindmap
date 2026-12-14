@@ -47,7 +47,14 @@ export function normalizeSession(value) {
     if (entry.type !== undefined && !['markdown', 'mindmap'].includes(entry.type)) throw invalidRecovery(t('恢复文档类型无效。'));
     const result = { id: entry.id, type: entry.type || 'markdown', path: entry.path ?? null, content: documentText(entry.content), fingerprint: entry.fingerprint ?? null };
     textBytes += Buffer.byteLength(result.content, 'utf8');
-    if (entry.draft !== undefined) { result.draft = documentText(entry.draft); textBytes += Buffer.byteLength(result.draft, 'utf8'); }
+    // A clean, saved file already has its complete fallback in content. Omit
+    // the duplicate before both the UTF-8 budget check and JSON serialization.
+    // Maps use absolute links in the editor and relative links on disk.
+    const redundant = result.path && !entry.dirty && (result.type === 'mindmap' || entry.draft === result.content);
+    if (entry.draft !== undefined && !redundant) {
+      result.draft = documentText(entry.draft);
+      textBytes += Buffer.byteLength(result.draft, 'utf8');
+    }
     if (textBytes > MAX_SESSION_BYTES) throw invalidRecovery(t('恢复备份总计超过 128 MB，请保存并关闭部分文档后重试。'));
     for (const name of ['dirty', 'copyOnly', 'editable', 'namedDraft', 'skillDocument', 'visualLossy']) {
       if (entry[name] !== undefined && typeof entry[name] !== 'boolean') throw invalidRecovery(t('恢复文档状态无效。'));

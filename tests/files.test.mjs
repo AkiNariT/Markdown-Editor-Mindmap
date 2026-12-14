@@ -28,6 +28,17 @@ test('save replaces content atomically and leaves no scratch files', async t => 
   assert.equal(saved.content, '# 已修改\n');
   assert.deepEqual(await readdir(dir), ['中文.md']);
 });
+test('saving a long valid filename does not extend the filename beyond the filesystem limit', async t => {
+  const { dir } = await fixture(t);
+  for (const length of [213, 214, 255]) {
+    const file = join(dir, 'x'.repeat(length - 3) + '.md');
+    await writeFile(file, 'before');
+    const original = await readDocument(file);
+    await writeDocument(file, 'after', original.fingerprint);
+    assert.equal(await readFile(file, 'utf8'), 'after');
+  }
+  assert.equal((await readdir(dir)).length, 3);
+});
 test('external edit is preserved when save would overwrite it', async t => {
   const { path } = await fixture(t); await writeFile(path, '# 原文\n');
   const before = await readDocument(path); await writeFile(path, '# 外部修改\n');

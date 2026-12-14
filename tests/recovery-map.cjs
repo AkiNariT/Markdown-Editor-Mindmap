@@ -59,6 +59,10 @@ const assert = require('node:assert/strict');
     await button('编辑').click(); await idle(); await linked().click();
     await page.getByRole('textbox', { name: '节点文字', exact: true }).fill('崩溃后恢复的节点');
     await page.getByRole('textbox', { name: '节点文字', exact: true }).blur();
+    // The card inserts display-only line breaks to fit its available width.
+    // Compare the restored layout and the unwrapped text independently.
+    const displayedTitle = await linked().locator('.mindmap-node-title').textContent();
+    assert.equal(displayedTitle.replace(/\n/g, ''), '崩溃后恢复的节点');
     // Fixed palette applies text and background atomically.
     await page.locator('[data-palette=pink]').click();
     const before = await positions(), rect = await linked().boundingBox();
@@ -105,7 +109,8 @@ const assert = require('node:assert/strict');
 
     await launch(); await active('恢复脑图.mdmap');
     assert.equal(await page.getByRole('tab').count(), 1);
-    assert.equal(await linked().locator('.mindmap-node-title').textContent(), '崩溃后恢复的节点');
+    assert.equal(await linked().locator('.mindmap-node-title').textContent(), displayedTitle);
+    assert.equal(await linked().getAttribute('aria-label'), '崩溃后恢复的节点');
     assert.equal(await linked().locator('.mindmap-node-title').evaluate(element => getComputedStyle(element).color), 'rgb(113, 61, 84)');
     const restoredLayout = await positions();
     assert.equal(await page.locator('[data-connection-line]').count(), 1);

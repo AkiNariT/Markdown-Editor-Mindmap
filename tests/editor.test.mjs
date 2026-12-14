@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
+import { closeHistory } from '@tiptap/pm/history';
 const dom = new JSDOM('<!doctype html><body><main></main></body>', { url: 'https://moye.local' });
 for (const name of ['window', 'document', 'navigator', 'HTMLElement', 'Node', 'DOMParser', 'MutationObserver', 'KeyboardEvent', 'getComputedStyle']) {
   Object.defineProperty(globalThis, name, { value: name === 'getComputedStyle' ? dom.window.getComputedStyle.bind(dom.window) : dom.window[name], configurable: true });
@@ -128,6 +129,80 @@ test('visual editor renders formats and roundtrip retains meaningful Markdown co
     try { assert.equal(restored.getText(), editor.getText()); } finally { restored.destroy(); }
   } finally { editor.destroy(); element.remove(); }
 });
+test('Save As relocates a deleted image on undo without relocating a new same-name image', t => {
+  const editor = createEditor(document.createElement('div'), '# Source\n\n![x](pic.png)\n\n![y](../pic.png)');
+  t.after(() => editor.destroy());
+  const pos = editor.state.doc.firstChild.nodeSize;
+  editor.commands.deleteRange({ from: pos, to: pos + 1 });
+  const replacements = new Map([['../pic.png', '../../pic.png']]);
+  editorTools.rewriteEditorImageHistory(editor, replacements, '..');
+  const saved = closeHistory(editor.state.tr).setNodeAttribute(pos, 'src', '../../pic.png');
+  editor.view.dispatch(saved.setMeta('addToHistory', false).setMeta('preventUpdate', true));
+  const sources = () => editor.getJSON().content.filter(node => node.type === 'image').map(node => node.attrs.src);
+  for (let round = 0; round < 2; round++) {
+    assert.equal(editor.commands.undo(), true);
+    assert.deepEqual(sources(), ['../pic.png', '../../pic.png']);
+    assert.equal(editor.commands.redo(), true);
+    assert.deepEqual(sources(), ['../../pic.png']);
+  }
+  editorTools.insertEditorImages(editor, { from: pos, to: pos }, [{ src: 'pic.png', alt: 'new' }]);
+  editor.commands.undo();
+  editor.commands.redo();
+  assert.deepEqual(sources(), ['pic.png', '../../pic.png']);
+});
+
+test('an inline image in redo follows consecutive Save As moves without adding history events', t => {
+  const editor = createEditor(document.createElement('div'), 'Before after');
+  t.after(() => editor.destroy());
+  editor.commands.insertContentAt(8, { type: 'inlineImage', attrs: { src: 'pic.png', alt: 'x' } });
+  editor.commands.undo();
+  editorTools.rewriteEditorImageHistory(editor, new Map(), '..');
+  editorTools.rewriteEditorImageHistory(editor, new Map(), '..');
+  assert.equal(editor.commands.undo(), false);
+  assert.equal(editor.commands.redo(), true);
+  assert.equal(editor.getMarkdown(), 'Before ![x](../../pic.png)after');
+  assert.equal(editor.commands.undo(), true);
+  assert.equal(editor.getMarkdown(), 'Before after');
+  assert.equal(editor.commands.redo(), true);
+  assert.equal(editor.getMarkdown(), 'Before ![x](../../pic.png)after');
+});
+
+test('editing another paragraph keeps literal block markers as prose after reopening', t => {
+  const source = [
+    'Intro', '\\# 不是标题', '1\\. 有编号', '2\\) 不是列表', '\\- 文本', '\\+ 文本', '\\---',
+    'first\n\\## second', 'third  \n\\- fourth', 'fifth\n\\===',
+    'A\\. text', 'XIII\\) text', '# Heading', '1. Item', '- Bullet', 'End',
+  ].join('\n\n');
+  const editor = createEditor(document.createElement('div'), source);
+  t.after(() => editor.destroy());
+  editor.commands.insertContentAt(2, '!');
+  const reopened = createEditor(document.createElement('div'), editor.getMarkdown());
+  t.after(() => reopened.destroy());
+  const blocks = reopened.getJSON().content;
+  assert.deepEqual(blocks.map(block => block.type), [
+    ...Array(12).fill('paragraph'), 'heading', 'orderedList', 'bulletList', 'paragraph',
+  ]);
+  assert.deepEqual(blocks.slice(1, 8).map(block => block.content[0].text), [
+    '# 不是标题', '1. 有编号', '2) 不是列表', '- 文本', '+ 文本', '---', 'first\n## second',
+  ]);
+  assert.deepEqual(blocks[8].content, [{ type: 'text', text: 'third' }, { type: 'hardBreak' }, { type: 'text', text: '- fourth' }]);
+  assert.equal(blocks[9].content[0].text, 'fifth\n===');
+  assert.deepEqual(blocks.slice(10, 12).map(block => block.content[0].text), ['A. text', 'XIII) text']);
+});
+
+test('editing another paragraph preserves link destinations with spaces and quoted titles', t => {
+  const source = 'Intro\n\n[笔记](<file with space.md> "笔记") and [Guide](<docs (2026).md> \'say "hi"\')';
+  const editor = createEditor(document.createElement('div'), source);
+  t.after(() => editor.destroy());
+  editor.commands.insertContentAt(2, '!');
+  const reopened = createEditor(document.createElement('div'), editor.getMarkdown());
+  t.after(() => reopened.destroy());
+  const links = reopened.getJSON().content[1].content.filter(node => node.marks?.[0].type === 'link');
+  assert.deepEqual(links.map(({ text, marks: [{ attrs }] }) => [text, attrs.href, attrs.title]), [
+    ['笔记', 'file with space.md', '笔记'], ['Guide', 'docs (2026).md', 'say "hi"'],
+  ]);
+});
+
 test('editing another paragraph preserves clickable Markdown images when reopened', () => {
   const source = 'Intro\n\n[![Build](badge.png "Badge")](https://example.test/status "Status")\n\n' +
     'Visit [the ![icon](small.png) guide](docs/guide.md) today.';

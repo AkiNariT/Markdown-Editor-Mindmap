@@ -57,6 +57,13 @@ function sessionSnapshot(entries = [...documents.values()], activeId = doc?.id ?
 async function persistSession(forgetPrevious = false, snapshot = sessionSnapshot()) {
   return recoveryStore.save(snapshot, { forgetPrevious });
 }
+// Once a save or rename has committed, the renderer must receive the updated
+// file identity even when the separate recovery snapshot cannot be written.
+async function persistAfterCommit(result) {
+  try { await persistSession(); }
+  catch (error) { result.recoveryError = error?.message || String(error); }
+  return result;
+}
 async function checkpoint(value) {
   const saved = await recovery.persistCheckpoint(documents, value,
     entries => recoveryStore.save(sessionSnapshot(entries)), { validateMap: mindmap.parseMindmap });
@@ -155,11 +162,14 @@ async function saveDocument(content, as = false, document = doc, sourceSafe = fa
   let expected = record.fingerprint;
   const samePath = record.path && targetKey === record.fileKey;
   const rebasedImages = new Map();
+  let imageHistoryBase;
   if (!samePath) {
     try { expected = (await files.readDocument(target)).fingerprint; } catch (error) { if (error.code === 'ENOENT') expected = null; else throw error; }
     if (record.path && !isMindmap) {
       const header = helpers.splitFrontmatter(content);
-      const rebased = imageHelpers.rebaseImages(header ? header.body : content, path.dirname(record.path), path.dirname(target), rebasedImages);
+      const oldBase = path.dirname(record.path), newBase = path.dirname(target);
+      imageHistoryBase = path.relative(newBase, oldBase).split(path.sep).join('/');
+      const rebased = imageHelpers.rebaseImages(header ? header.body : content, oldBase, newBase, rebasedImages);
       content = header ? header.prefix + rebased : rebased;
     }
   }
@@ -196,8 +206,12 @@ async function saveDocument(content, as = false, document = doc, sourceSafe = fa
   }
   delete record.pendingMindmapLink;
   if (record === doc) updateTitle();
-  await persistSession();
-  return { ...payload(record), ...(imageReplacements.length ? { imageReplacements } : {}), ...(linkedMindmap ? { linkedMindmap } : {}), ...(pendingLink && !linkedMindmap ? { mindmapLinkSkipped: true } : {}) };
+  const result = payload(record);
+  if (imageReplacements.length) result.imageReplacements = imageReplacements;
+  if (imageHistoryBase) result.imageHistoryBase = imageHistoryBase;
+  if (linkedMindmap) result.linkedMindmap = linkedMindmap;
+  else if (pendingLink) result.mindmapLinkSkipped = true;
+  return persistAfterCommit(result);
 }
 async function guardUnsaved(document = doc, discarded) {
   if (!needsSave(document)) return true;
@@ -299,8 +313,7 @@ async function renameDocument(id, requestedName) {
     Object.assign(record, { path: renamed, fileKey: await fileKey(renamed), skillDocument });
   } else Object.assign(record, { suggestedName: name, namedDraft: true, skillDocument });
   if (record === doc) updateTitle();
-  await persistSession();
-  return { ...payload(record), renamedFrom };
+  return persistAfterCommit({ ...payload(record), renamedFrom });
 }
 async function readOpenedDocument(target) {
   const value = await files.readDocument(path.resolve(target));

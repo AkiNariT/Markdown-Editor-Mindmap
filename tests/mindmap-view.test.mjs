@@ -166,6 +166,24 @@ test('read-mode folds affect visible export only and disappear on entering edit 
     assert.equal(view.undo(), true); assert.equal(view.getText(), original);
   } finally { fixture.close(); }
 });
+test('editing a multiline Setext heading preserves its line break and original heading link through undo', async () => {
+  const { markdownToMindmap } = await import('../src/mindmap-outline.mjs');
+  const data = markdownToMindmap('# Root\n\nFirst\nSecond\n--------\n', { file: 'test.md' });
+  const state = setup(data), { view } = state;
+  try {
+    nodeButton(view, data.nodes[1].id).click();
+    const title = view.host.querySelector('.mindmap-text-input');
+    input(view, title.value + '!');
+    assert.equal(JSON.parse(view.getText()).nodes[1].text, 'First\nSecond!');
+    assert.deepEqual(view.getData().nodes[1].headingPath, data.nodes[1].headingPath);
+    assert.equal(nodeButton(view, data.nodes[1].id).textContent, 'First\nSecond!');
+    title.dispatchEvent(new dom.window.KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }));
+    assert.equal(document.activeElement, view.host.querySelector('.mindmap-canvas'));
+    assert.ok(view.undo()); assert.equal(title.value, 'First\nSecond');
+    assert.ok(view.redo()); assert.equal(title.value, 'First\nSecond!');
+  } finally { state.close(); }
+});
+
 test('unlinking or manually reassigning an outline node clears only its heading destination and undo restores it', async () => {
   const data = branch(); data.version = 7; data.connections = [];
   const heading = [{ level: 2, text: 'Original', occurrence: 1 }];
@@ -743,6 +761,30 @@ test('a connection between a parent and child has a visible curve apart from the
     assert.notEqual(values[3], values[1], 'relation curve must not overlap the straight tree edge');
   } finally { state.close(); }
 });
+
+for (const lineStyle of ['straight', 'orthogonal']) {
+  test(`${lineStyle} parent-child relations stay separate from branches on screen and in SVG`, async () => {
+    const { buildMindmapExportPages } = await import('../src/mindmap-export.mjs');
+    for (const vertical of [false, true]) {
+      const data = branch(); data.version = 6; data.lineStyle = lineStyle; data.nodes.pop();
+      if (vertical) data.nodes[1].offset = { x: -292, y: 172 };
+      data.connections = [{ id: 'edge', from: vertical ? 'a' : 'root', to: vertical ? 'root' : 'a' }];
+      const state = setup(data), { view } = state;
+      try {
+        const svg = new dom.window.DOMParser().parseFromString(buildMindmapExportPages(data).pages[0].svg, 'image/svg+xml');
+        const coords = element => element.getAttribute('d').match(/-?[\d.]+/g).map(Number);
+        const relation = coords(svg.querySelector('[data-connection]'));
+        const branchPath = coords(svg.querySelector('[data-branch]'));
+        const axis = vertical ? 0 : 1;
+        assert.notEqual(relation[axis], branchPath[axis], 'different port for the relationship');
+        assert.equal(relation[axis], relation[axis + 2], 'parallel line between aligned endpoints');
+        const origin = point(view, 'root');
+        const onScreen = coords(view.host.querySelector('[data-connection-line]'));
+        assert.deepEqual(onScreen.map((n, i) => n - (i % 2 ? origin.y : origin.x)), relation);
+      } finally { state.close(); }
+    }
+  });
+}
 
 for (const axis of ['vertical', 'horizontal']) {
   for (const reverse of [false, true]) {

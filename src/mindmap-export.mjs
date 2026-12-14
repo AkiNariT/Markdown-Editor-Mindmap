@@ -1,6 +1,6 @@
 import { validateMindmap } from './mindmap.mjs';
 import { layoutMindmap, measureNode, wrapNodeText } from './mindmap-layout.mjs';
-import { createMindmapRouter } from './mindmap-routing.mjs';
+import { createMindmapRouter, connectionRouteOptions } from './mindmap-routing.mjs';
 import { nodeArtworkPaths } from './mindmap-themes.mjs';
 import { t } from './i18n.mjs';
 
@@ -122,7 +122,7 @@ function renderPage(data, title, preset, includeHeading) {
   }
   for (const [index, edge] of (data.connections || []).entries()) {
     if (!positions.has(edge.from) || !positions.has(edge.to)) continue;
-    const route = router.route(edge.from, edge.to, { lineStyle: data.lineStyle, bow: 32 });
+    const route = router.route(edge.from, edge.to, connectionRouteOptions(edge, byId, data.lineStyle));
     if (!route) continue;
     extend(route.bounds);
     const color = edge.color || paint.ink, arrowId = `arrow-${index}`;
