@@ -12,16 +12,17 @@ import path from 'node:path';
 import { stageApplication } from './package-stage.mjs';
 import { configurePackagedFuses } from './package-fuses.mjs';
 import { buildMacRenameHelper } from './build-macos-helper.mjs';
-import { macArtifactName, macBundleId, macMinimumVersion, macPackagerOptions, parseMacPackagingArgs } from './package-macos-config.mjs';
+import { buildMacDefaultHelper } from './build-macos-default-helper.mjs';
+import { checkMacDeploymentTarget, checkMacSignature, macArtifactName, macBundleId, macMinimumVersion, macPackagerOptions, parseMacPackagingArgs } from './package-macos-config.mjs';
 
 const execute = promisify(execFile);
 const project = fileURLToPath(new URL('../', import.meta.url));
 // Validate before writing the staging directory or downloading the runtime.
-const { arch, unsignedDir } = parseMacPackagingArgs(process.argv.slice(2));
+const { arch, unsignedDir, signing } = parseMacPackagingArgs(process.argv.slice(2));
 const metadata = JSON.parse(await readFile(path.join(project, 'package.json'), 'utf8'));
 const electronVersion = metadata.devDependencies.electron;
 const expectedArchitecture = arch === 'x64' ? 'x86_64' : 'arm64';
-const output = path.join(project, '.packaged', 'macos', arch);
+const output = path.join(project, '.packaged', signing ? 'macos-developer-id' : 'macos', arch);
 const icon = path.join(project, 'assets/icon.icns');
 await access(icon);
 await stageApplication({ project, platform: 'darwin', arch });
@@ -35,6 +36,18 @@ const apps = await packager({
 if (apps.length !== 1) throw new Error('Expected exactly one macOS application bundle.');
 const appPath = path.join(apps[0], 'MD.app');
 
+async function verifySeal(target, app = true) {
+  await execute('codesign', ['--verify', '--deep', '--strict', '--verbose=2', target]);
+  const signature = await execute('codesign', ['--display', '--verbose=4', target]);
+  checkMacSignature(signature.stdout + '\n' + signature.stderr, signing, { app });
+}
+
+async function submitForNotarization(target) {
+  const { notarize } = await import('@electron/notarize');
+  await notarize({ appPath: target, keychainProfile: signing.keychainProfile });
+  await execute('xcrun', ['stapler', 'validate', target]);
+}
+
 async function verifyApplication(bundle) {
   const plistPath = path.join(bundle, 'Contents/Info.plist');
   const { stdout } = await execute('plutil', ['-convert', 'json', '-o', '-', plistPath]);
@@ -43,17 +56,21 @@ async function verifyApplication(bundle) {
   const extensions = plist.CFBundleDocumentTypes.flatMap(type => type.CFBundleTypeExtensions).sort();
   if (JSON.stringify(extensions) !== JSON.stringify(['markdown', 'md', 'mdmap'])) throw new Error('Packaged Finder document associations are incomplete.');
   await access(path.join(bundle, 'Contents/Resources', plist.CFBundleIconFile));
-  for (const binary of ['Contents/MacOS/MD', 'Contents/Resources/md-rename', 'Contents/Frameworks/Electron Framework.framework/Electron Framework']) {
-    const result = await execute('lipo', ['-archs', path.join(bundle, binary)]);
+  for (const binary of ['Contents/MacOS/MD', 'Contents/Resources/md-rename', 'Contents/Resources/md-default-app', 'Contents/Frameworks/Electron Framework.framework/Electron Framework']) {
+    const file = path.join(bundle, binary);
+    const result = await execute('lipo', ['-archs', file]);
     if (result.stdout.trim() !== expectedArchitecture) throw new Error(`Unexpected CPU architecture in ${binary}: ${result.stdout.trim()}`);
+    checkMacDeploymentTarget((await execute('otool', ['-l', file])).stdout, binary);
   }
   const fuses = await getCurrentFuseWire(bundle);
   for (const option of [FuseV1Options.RunAsNode, FuseV1Options.EnableNodeOptionsEnvironmentVariable, FuseV1Options.OnlyLoadAppFromAsar]) {
     if (fuses[option] !== 48) throw new Error('Packaged Electron fuse configuration is incorrect.');
   }
-  await execute('codesign', ['--verify', '--deep', '--strict', '--verbose=2', bundle]);
-  const signature = await execute('codesign', ['--display', '--verbose=4', bundle]);
-  if (!`${signature.stdout}\n${signature.stderr}`.includes('Signature=adhoc')) throw new Error('Expected an explicitly ad-hoc signed preview.');
+  await verifySeal(bundle);
+  if (signing) {
+    await execute('xcrun', ['stapler', 'validate', bundle]);
+    await execute('spctl', ['--assess', '--type', 'execute', '--verbose=4', bundle]);
+  }
 }
 
 async function verifyArchives(zipFile, dmgFile) {
@@ -94,10 +111,28 @@ if (unsignedDir) {
   console.log(`STRUCTURE ONLY; NOT FOR DISTRIBUTION: ${appPath}`);
 } else {
   await buildMacRenameHelper({ arch, output: path.join(appPath, 'Contents/Resources/md-rename') });
+  const defaultHelper = path.join(appPath, 'Contents/Resources/md-default-app');
+  await buildMacDefaultHelper({ arch, output: defaultHelper });
   // All mutations must precede the last signature. This restores the modified
   // Electron Framework and seals the .app, preserving Electron entitlements.
-  await configurePackagedFuses(appPath, { resetAdHocDarwinSignature: true });
+  await configurePackagedFuses(appPath, { resetAdHocDarwinSignature: !signing });
+  if (signing) {
+    const { sign } = await import('@electron/osx-sign');
+    await sign({
+      app: appPath, identity: signing.identity, platform: 'darwin', type: 'distribution',
+      preAutoEntitlements: false, preEmbedProvisioningProfile: false,
+      optionsForFile: file => ({
+        hardenedRuntime: true,
+        entitlements: file.endsWith('.app') ? ['com.apple.security.cs.allow-jit'] : [],
+      }),
+    });
+    await verifySeal(appPath);
+    await submitForNotarization(appPath);
+  }
   await verifyApplication(appPath);
+  if (arch === process.arch && (await execute(defaultHelper, ['--check'])).stdout.trim() !== 'ready') {
+    throw new Error('The default application helper failed its read-only check.');
+  }
   await mkdir(output, { recursive: true });
   await build({
     projectDir: project, prepackaged: appPath,
@@ -118,6 +153,13 @@ if (unsignedDir) {
   });
   const zipFile = path.join(output, macArtifactName(arch, metadata.version, 'zip'));
   const dmgFile = path.join(output, macArtifactName(arch, metadata.version, 'dmg'));
+  if (signing) {
+    await execute('codesign', ['--sign', signing.identity, '--timestamp', '--force', dmgFile]);
+    await verifySeal(dmgFile, false);
+    await submitForNotarization(dmgFile);
+    await verifySeal(dmgFile, false);
+    await execute('spctl', ['--assess', '--type', 'open', '--context', 'context:primary-signature', dmgFile]);
+  }
   await verifyArchives(zipFile, dmgFile);
   const artifacts = [];
   for (const file of [zipFile, dmgFile]) artifacts.push({ name: path.basename(file), sha256: await hashFile(file) });
@@ -125,10 +167,13 @@ if (unsignedDir) {
   await writeFile(path.join(output, `${stem}.sha256`), artifacts.map(item => `${item.sha256}  ${item.name}\n`).join(''));
   await writeFile(path.join(output, `${stem}.build.json`), JSON.stringify({
     product: 'MD', version: metadata.version, electronVersion, platform: 'darwin', arch,
-    minimumSystemVersion: macMinimumVersion, signature: 'ad-hoc', developerIdSigned: false, notarized: false,
+    minimumSystemVersion: macMinimumVersion, signature: signing ? 'Developer ID Application' : 'ad-hoc',
+    developerIdSigned: Boolean(signing), notarized: Boolean(signing),
     sourceCommit: process.env.GITHUB_SHA || null, buildOS: os.release(), builtAt: new Date().toISOString(),
-    verified: ['bundle metadata', 'binary architectures', 'Electron fuses', 'ad-hoc signature', 'ZIP extraction', 'DMG mount and Applications shortcut'], artifacts,
+    verified: ['bundle metadata', 'binary architectures', 'deployment targets', 'Electron fuses',
+      ...(signing ? ['Developer ID', 'notarized app and DMG', 'stapled tickets', 'Gatekeeper'] : ['ad-hoc signature']),
+      'ZIP extraction', 'DMG mount and Applications shortcut'], artifacts,
   }, null, 2) + '\n');
-  console.log(`Ad-hoc signed preview, without Developer ID signing or notarization: ${appPath}`);
+  console.log(signing ? `Developer ID signed and notarized: ${appPath}` : `Ad-hoc signed preview, without Developer ID signing or notarization: ${appPath}`);
   for (const artifact of artifacts) console.log(path.join(output, artifact.name));
 }

@@ -5,7 +5,8 @@ const { randomUUID } = require('node:crypto');
 const { pathToFileURL, fileURLToPath } = require('node:url');
 const { applicationLaunchContext, secondInstanceWorkingDirectory } = require('../src/application-launch.mjs');
 const { createMacLifecycle } = require('../src/macos-lifecycle.mjs');
-const { createMacMenuTemplate } = require('../src/macos-menu.mjs');
+const { createMacDefaultRequest } = require('../src/mac-default.mjs');
+const { createMacMenuTemplate, updateMacMenuForDocument } = require('../src/macos-menu.mjs');
 const { documentFileKey, findDocumentAliases } = require('../src/file-identity.mjs');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'moye-image', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
@@ -47,6 +48,7 @@ function setApplicationMenu() {
     macLifecycle.showWindow();
     if (rendererReady && !closing && win && !win.isDestroyed()) win.webContents.send('moye:command', command);
   } })));
+  updateMacMenuForDocument(Menu.getApplicationMenu(), doc?.type);
 }
 const welcome = () => t('# 留一点空间，给文字。\n\n欢迎来到 **MD**。这里可以阅读 Markdown，也可以直接在排版后的正文里编辑。\n\n## 从一份文档开始\n\n点击左上角的「打开」，或把 `.md` 文件拖进窗口。点击「编辑」后，就能像写笔记一样输入和修改。\n\n## 格式，按需出现\n\n选中一段文字，设置 **粗体**、*斜体* 或标题。标题、列表、引用、表格和图片直接显示在正文上方的编辑栏。\n\n> 少一点界面，多一点专注。\n\n## 一切保存在本地\n\n修改后点击「保存」，文件仍然是 Markdown。关闭文档前，MD会提醒你保存尚未保存的内容。\n');
 
@@ -61,6 +63,7 @@ function updateTitle() { win.setTitle((needsSave(doc) ? '• ' : '') + (doc.path
 function activateDocument(id, notify = true, navigation) {
   const value = documents.get(id); if (!value) throw new Error(t('文档标签已关闭。'));
   doc = value; updateTitle();
+  if (macLifecycle) updateMacMenuForDocument(Menu.getApplicationMenu(), doc.type);
   if (notify) win.webContents.send('moye:document', { ...payload(), ...navigation });
 }
 function createDocumentEntry(value, editable) {
@@ -487,7 +490,7 @@ function correctWindowPlacement() {
 function handle(name, callback) {
   ipcMain.handle('moye:' + name, async (event, ...args) => {
     if (!authorized(event)) return { error: t('操作来源无效。') };
-    const serialized = !['get-settings', 'get-app-info', 'check-update', 'open-release-page', 'windows-default-app', 'windows-default-settings', 'copy-application-path', 'ready', 'session-ready', 'link', 'preview'].includes(name);
+    const serialized = !['get-settings', 'get-app-info', 'check-update', 'open-release-page', 'mac-default-app', 'windows-default-app', 'windows-default-settings', 'copy-application-path', 'ready', 'session-ready', 'link', 'preview'].includes(name);
     if (serialized && name !== 'checkpoint' && checkpointInProgress) await checkpointFinished;
     if (busy && serialized) return { error: t('正在处理文档，请稍后重试。') };
     if (serialized) busy = true;
@@ -570,6 +573,17 @@ if (ownsProfile) app.whenReady().then(async () => {
       return { error: messages[error.message] || t('无法打开默认应用设置，请稍后重试。'), code: Object.hasOwn(messages, error.message) ? error.message : 'WINDOWS_DEFAULT_FAILED' };
     }
   }
+  handle('mac-default-app', createMacDefaultRequest({
+    isPackaged: app.isPackaged,
+    confirm: async extensions => {
+      const result = await dialog.showMessageBox(win, {
+        type: 'question', message: t('要将 MD 设为 {extensions} 文件的默认打开应用吗？', { extensions }),
+        detail: t('这会影响此类型的所有文件。macOS 可能会再次请求确认。'),
+        buttons: [t('取消'), t('设为默认应用')], defaultId: 0, cancelId: 0, noLink: true,
+      });
+      return result.response === 1;
+    },
+  }));
   handle('windows-default-app', () => defaultAppAction(() => openWindowsDefaultApps({ isPackaged: app.isPackaged, executablePath: launchContext.executablePath, runtimeExecutablePath: launchContext.runtimeExecutablePath, openExternal: uri => shell.openExternal(uri) })));
   handle('windows-default-settings', () => defaultAppAction(() => openWindowsDefaultSettings({ openExternal: uri => shell.openExternal(uri) })));
   handle('copy-application-path', () => {

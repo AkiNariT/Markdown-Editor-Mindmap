@@ -1,4 +1,13 @@
 export default {
+  '选择要默认用 MD 打开的文件类型。': 'Choose which files to open in MD by default.',
+  '也可在 Finder 中选中相应文件，按 ⌘I，在“打开方式”中选择 MD，再点击“全部更改”。': 'Alternatively, select a file of that type in Finder, press ⌘I, choose MD under Open with, then click Change All.',
+  '要将 MD 设为 {extensions} 文件的默认打开应用吗？': 'Make MD the default app for {extensions} files?',
+  '这会影响此类型的所有文件。macOS 可能会再次请求确认。': 'This affects all files of this type. macOS may ask you to confirm again.',
+  '设为默认应用': 'Make Default',
+  '正在等待 macOS 确认…': 'Waiting for macOS to confirm…',
+  '已将 MD 设为 {extensions} 的默认打开应用。': 'MD is now the default app for {extensions} files.',
+  '已取消设置。': 'Change canceled.',
+  '无法确认 {extensions} 的默认应用，请在 Finder 中手动设置。': 'Could not verify the default app for {extensions} files. Set it manually in Finder.',
   '返回来源节点': 'Return to source node',
   '返回“{map}”中的来源节点': 'Return to the originating node in “{map}”',
   '文内查找': 'Find in document',

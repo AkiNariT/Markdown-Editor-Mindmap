@@ -62,6 +62,8 @@ jobs:
           trap 'hdiutil detach "$mount_dir"' EXIT
           MD_TEST_FILE_ROOT="$mount_dir" MD_TEST_CASE_SENSITIVE=1 node --test tests/macos-files.test.mjs
       - name: Verify native menus, Finder open, shortcuts and application lifecycle
+        env:
+          MD_CI_DISPOSABLE_MAC: ${{ runner.environment }}
         run: node tests/macos.cjs
       - name: Check the downloadable artifact hashes
         working-directory: .packaged/macos/${{ matrix.arch }}
@@ -83,6 +85,53 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: macOS-${{ matrix.arch }}-test-evidence
+          path: |
+            .desktop-test/macos*/**/*.json
+            .desktop-test/macos*/**/*.png
+            .desktop-test/macos*/**/*.log
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14
+
+  test-newer-macos:
+    needs: package-and-test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-26
+            arch: arm64
+          - runner: macos-26-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - uses: actions/download-artifact@v4
+        with:
+          name: MD-macOS-${{ matrix.arch }}-preview
+          path: .packaged/download
+      - name: Check the same ZIP built on macOS 15
+        working-directory: .packaged/download
+        run: |
+          shasum -a 256 -c ./*.sha256
+          ditto -x -k ./*.zip ../unpacked
+      - name: Verify the extracted application on macOS 26
+        env:
+          MD_CI_DISPOSABLE_MAC: ${{ runner.environment }}
+        run: npm run test:mac:package -- .packaged/unpacked/MD.app
+      - name: Keep test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macOS-26-${{ matrix.arch }}-test-evidence
           path: |
             .desktop-test/macos*/**/*.json
             .desktop-test/macos*/**/*.png

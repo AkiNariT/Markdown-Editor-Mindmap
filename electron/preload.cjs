@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('moye', {
   platform: process.platform, arch: process.arch,
   getSettings: () => invoke('get-settings'), setLanguage: language => invoke('set-language', language),
   getAppInfo: () => invoke('get-app-info'), checkUpdate: () => invoke('check-update'), openReleasePage: () => invoke('open-release-page'),
+  setMacDefaultApp: kind => invoke('mac-default-app', kind),
   setWindowsDefaultApp: () => invoke('windows-default-app'),
   openWindowsDefaultSettings: () => invoke('windows-default-settings'),
   copyApplicationPath: () => invoke('copy-application-path'),

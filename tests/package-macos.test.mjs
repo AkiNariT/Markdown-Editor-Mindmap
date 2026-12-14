@@ -5,6 +5,54 @@ import os from 'node:os';
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { parseMacPackagingArgs, macPackagerOptions, macArtifactName, packageStagePath } from '../scripts/package-macos-config.mjs';
 import { resetPackageStage } from '../scripts/package-stage.mjs';
+import { spawnSync } from 'node:child_process';
+import * as config from '../scripts/package-macos-config.mjs';
+
+test('native package smoke test refuses missing bundles and cannot run against a Windows application', () => {
+  const run = (...args) => spawnSync(process.execPath, ['scripts/test-macos-package.mjs', ...args], { encoding: 'utf8' });
+  assert.match(run().stderr, /Supply the path to MD\.app/);
+  assert.match(run('MD.exe').stderr, /Supply the path to MD\.app/);
+  if (process.platform !== 'darwin') assert.match(run('MD.app').stderr, /requires macOS/);
+});
+
+test('a signed build cannot pass with a preview, a different team, no secure timestamp or no hardened runtime', () => {
+  const signing = { team: '0123456789', identity: 'Developer ID Application: Example (0123456789)' };
+  const signature = ['CodeDirectory v=20500 flags=0x10000(runtime) hashes=5',
+    'Authority=' + signing.identity, 'TeamIdentifier=0123456789', 'Timestamp=1 Jan 2025'].join('\n');
+  assert.doesNotThrow(() => config.checkMacSignature(signature, signing));
+  assert.doesNotThrow(() => config.checkMacSignature('Signature=adhoc\n', undefined));
+  for (const bad of ['Signature=adhoc', signature.replace('TeamIdentifier=0', 'TeamIdentifier=X'),
+    signature.replace('Timestamp=', ''), signature.replace('(runtime)', '(none)'), signature.replace('Example', 'Other')]) {
+    assert.throws(() => config.checkMacSignature(bad, signing), /Developer ID/);
+  }
+  assert.throws(() => config.checkMacSignature(signature, undefined), /ad-hoc/);
+});
+
+test('reject binaries with a newer minimum macOS version than advertised, independent of their build SDK', () => {
+  const verify = text => config.checkMacDeploymentTarget(text, 'MD');
+  assert.doesNotThrow(() => verify('Load command 1\n cmd LC_BUILD_VERSION\n platform MACOS\n minos 13.0\n sdk 26.0'));
+  assert.doesNotThrow(() => verify('cmd LC_VERSION_MIN_MACOSX\n version 11.0.0\n sdk 15.0'));
+  for (const min of ['13.0.1', '13.1', '14.0', '26.0']) {
+    assert.throws(() => verify('cmd LC_BUILD_VERSION\n platform 1\n minos ' + min), /MD.*requires/);
+  }
+  assert.throws(() => verify('sdk 13.0'), /deployment target/);
+});
+
+test('a Developer ID build needs both a signing identity and a stored notary profile before staging', () => {
+  const host = { platform: 'darwin', arch: 'arm64', env: {} };
+  const sign = () => parseMacPackagingArgs(['--developer-id'], host);
+  assert.throws(sign, /MD_MAC_IDENTITY/);
+  host.env.MD_MAC_IDENTITY = 'Apple Development: Test (0123456789)';
+  assert.throws(sign, /MD_MAC_IDENTITY/);
+  host.env.MD_MAC_IDENTITY = 'Developer ID Application: Example (0123456789)';
+  assert.throws(sign, /MD_MAC_NOTARY_PROFILE/);
+  host.env.MD_MAC_NOTARY_PROFILE = 'md-release';
+  assert.equal(sign().signing.team, '0123456789');
+  assert.equal(sign().signing.keychainProfile, 'md-release');
+  assert.throws(() => parseMacPackagingArgs(['--developer-id', '--unsigned-dir'], host), /unsigned-dir/);
+  assert.throws(() => parseMacPackagingArgs(['--developer-id', '--developer-id'], host), /duplicate/);
+  assert.equal(parseMacPackagingArgs([], host).signing, undefined, 'preview builds must never submit to Apple');
+});
 
 test('macOS packaging selects each requested architecture without depending on the build host CPU', () => {
   assert.deepEqual(parseMacPackagingArgs(['--arch', 'arm64'], { platform: 'darwin', arch: 'x64' }), { arch: 'arm64', unsignedDir: false });

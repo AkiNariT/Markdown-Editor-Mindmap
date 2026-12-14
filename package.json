@@ -1,7 +1,7 @@
 {
   "name": "moye",
   "productName": "MD",
-  "version": "0.1.33",
+  "version": "0.1.34",
   "description": "极简 Markdown 阅读与可视化编辑器",
   "main": "electron/main.cjs",
   "type": "module",
@@ -51,7 +51,8 @@
     "test:portable": "node tests/portable.cjs",
     "test:performance": "node tests/performance.cjs",
     "package:mac": "npm run build && node scripts/package-macos.mjs",
-    "test:mac": "node tests/macos.cjs"
+    "test:mac": "node tests/macos.cjs",
+    "test:mac:package": "node scripts/test-macos-package.mjs"
   },
   "license": "MIT",
   "author": "MD contributors",
@@ -90,6 +91,8 @@
   },
   "devDependencies": {
     "@electron/fuses": "1.8.0",
+    "@electron/notarize": "3.1.1",
+    "@electron/osx-sign": "2.7.1",
     "@electron/packager": "20.3.0",
     "electron": "44.5.1",
     "electron-builder": "26.15.3",

@@ -977,11 +977,17 @@ for (const history of ['undo', 'redo']) {
   });
 }
 
-test('Mac selection hint uses Command while Windows retains Control', () => {
-  const mac = setup(base(), { platform: 'darwin' }), windows = setup(base(), { platform: 'win32' });
+test('Mac map hints use Command and Option for single and multiple selections while Windows retains Control and Alt', () => {
+  const mac = setup(branch(), { platform: 'darwin' }), windows = setup(branch(), { platform: 'win32' });
   try {
-    assert.match(mac.view.host.querySelector('.mindmap-hint').textContent, /⌘ \/ Shift/);
-    assert.match(windows.view.host.querySelector('.mindmap-hint').textContent, /Ctrl \/ Shift/);
+    const hint = state => state.view.host.querySelector('.mindmap-hint').textContent;
+    assert.match(hint(mac), /⌘ \/ Shift.*Option/);
+    assert.match(hint(windows), /Ctrl \/ Shift.*Alt/);
+    for (const state of [mac, windows]) nodeButton(state.view, 'a').dispatchEvent(new dom.window.MouseEvent('click', {
+      bubbles: true, metaKey: state === mac, ctrlKey: state === windows,
+    }));
+    assert.match(hint(mac), /已选 2 .*Option/);
+    assert.match(hint(windows), /已选 2 .*Alt/);
   } finally { mac.close(); windows.close(); }
 });
 

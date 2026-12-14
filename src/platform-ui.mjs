@@ -1,5 +1,7 @@
-function shortcutText(value) {
+export function macShortcutText(value) {
   return value.replace(/Ctrl\+Y\b/g, '⌘+Shift+Z')
+    .replace('Ctrl / Shift', '⌘ / Shift')
+    .replace(/\bAlt\b/g, 'Option')
     .replace(/Ctrl([+＋])(?!(?:Shift\+)?Tab\b|wheel\b|滚轮)/gi, '⌘$1');
 }
 
@@ -12,9 +14,9 @@ export function createPlatformUI({ document, platform }) {
     document.getElementById('mac-default-app').hidden = !mac;
     if (!mac) return;
     for (const node of labels) {
-      if (node.hasAttribute('data-i18n') || node.classList.contains('shortcut')) node.textContent = shortcutText(node.textContent);
+      if (node.hasAttribute('data-i18n') || node.classList.contains('shortcut')) node.textContent = macShortcutText(node.textContent);
       for (const attribute of ['title', 'aria-label']) {
-        if (node.hasAttribute(attribute)) node.setAttribute(attribute, shortcutText(node.getAttribute(attribute)));
+        if (node.hasAttribute(attribute)) node.setAttribute(attribute, macShortcutText(node.getAttribute(attribute)));
       }
     }
   }
@@ -34,6 +36,10 @@ export function createNativeCommandHandler({ document, canAct, actions, history,
       history(command); return true;
     }
     if (document.querySelector('dialog[open]') || !Object.hasOwn(actions, command)) return false;
-    actions[command](); return true;
+    const action = actions[command];
+    if (typeof action === 'function') { action(); return true; }
+    // A tab change can hide a document control while a menu command is in flight.
+    if (!action || action.disabled || action.closest('[hidden]')) return false;
+    action.click(); return true;
   };
 }

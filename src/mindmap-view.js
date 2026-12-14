@@ -1,4 +1,5 @@
 import { t, onLocaleChange } from './i18n.mjs';
+import { macShortcutText } from './platform-ui.mjs';
 import { validateMindmap, serializeMindmap } from './mindmap.mjs';
 import { applyNodeAppearance } from './mindmap-appearance.mjs';
 import { nodePalettes, createNodeArtwork } from './mindmap-themes.mjs';
@@ -129,7 +130,7 @@ export function createMindmapView(initialData, options = {}) {
       ? selectedNodes.size > 1 ? t('已选 {count} 个节点 · 拖动一起移动并对齐 · Alt 暂停吸附', { count: selectedNodes.size })
         : t('Ctrl / Shift + 点击多选 · 拖动节点靠近时对齐 · Alt 暂停吸附 · 右键快捷操作')
       : t('双击节点打开文件 · 拖动空白处平移 · 右键快捷操作');
-    if (platform === 'darwin') hint.textContent = hint.textContent.replace('Ctrl / Shift', '⌘ / Shift');
+    if (platform === 'darwin') hint.textContent = macShortcutText(hint.textContent);
   }
   function cancelConnection() { connectionSource = null; resetHint(); renderSelection(); }
   function finishText() {

@@ -141,8 +141,16 @@ async function command(item, name) {
     const menuItem = Menu.getApplicationMenu().getMenuItemById('md-' + name);
     if (!menuItem) throw new Error('Missing native menu command ' + name);
     globalThis.macMenuDispatches.push({ name, id: menuItem.id, enabled: menuItem.enabled, visible: menuItem.visible });
+    if (!menuItem.enabled || !menuItem.visible) throw new Error('Unavailable native menu command ' + name);
     menuItem.click();
   }, name);
+}
+
+async function checkMarkdownMenu(item, enabled) {
+  const names = ['view-render', 'view-source', 'view-compare', 'outline-to-mindmap'];
+  const states = await item.app.evaluate(({ Menu }, names) =>
+    names.map(name => Menu.getApplicationMenu().getMenuItemById('md-' + name)?.enabled), names);
+  assert.deepEqual(states, names.map(() => enabled), 'Markdown menu state follows the active tab');
 }
 
 async function chooseDestination(item, filePath) {
@@ -152,27 +160,56 @@ async function chooseDestination(item, filePath) {
   }, filePath);
 }
 
-async function checkImageSave(item) {
-  const { page, directory } = item, originalId = (await ready(item)).id;
+// The workflow opts in only for its disposable GitHub-hosted Mac job. Local
+// and self-hosted runs use synthetic paste events and never touch the pasteboard.
+function canUseHostedClipboard(platform = process.platform, env = process.env) {
+  return platform === 'darwin' && env.GITHUB_ACTIONS === 'true' && env.RUNNER_OS === 'macOS' &&
+    env.MD_CI_DISPOSABLE_MAC === 'github-hosted' &&
+    (!env.RUNNER_ENVIRONMENT || env.RUNNER_ENVIRONMENT === 'github-hosted');
+}
+
+async function pasteFixture(item, source, fixture) {
+  assert.ok(canUseHostedClipboard(), 'System clipboard requires a disposable GitHub-hosted Mac');
+  await source.focus();
+  await item.page.waitForFunction(() => document.activeElement.matches('.source-input:not([readonly])'));
+  await item.app.evaluate(async ({ BrowserWindow, clipboard, ClipboardItem }, data) => {
+    const [window] = BrowserWindow.getAllWindows();
+    if (typeof data === 'string') await clipboard.writeText(data);
+    else await clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(data)], { type: 'image/png' }) })]);
+    window.webContents.paste();
+  }, fixture);
+}
+
+async function checkImageSave(item, nativePaste = false) {
+  const { page } = item, originalId = (await ready(item)).id;
+  const directory = nativePaste ? path.join(item.directory, 'native-clipboard') : item.directory;
   const first = path.join(directory, '截图 Mac.md'), copy = path.join(directory, 'copy', '副本.md');
-  await mkdir(path.dirname(copy));
+  await mkdir(path.dirname(copy), { recursive: true });
   await command(item, 'new');
   await page.locator('.tiptap[contenteditable=true]').waitFor();
-  await page.locator('[data-view="source"]').click();
+  await command(item, 'view-source');
   const source = page.locator('.source-input'), query = page.locator('#find-query');
+  await source.waitFor({ state: 'visible' });
   const heading = '# Mac 图片\n\n';
-  await source.fill(heading);
+  if (nativePaste) {
+    await pasteFixture(item, source, heading);
+    await page.waitForFunction(text => document.querySelector('.source-input').value === text, heading);
+  } else await source.fill(heading);
   await source.press('Meta+f'); await query.fill('图片');
   await page.waitForFunction(() => document.querySelector('#find-count').textContent === '1 / 1');
   assert.equal(await page.locator('.find-source-line mark').textContent(), '图片');
   await query.press('Escape'); await page.locator('#find-bar').waitFor({ state: 'hidden' });
   assert.equal(await source.inputValue(), heading);
 
-  // Exercise the renderer paste handler without touching the system clipboard.
-  const png = await item.app.evaluate(({ nativeImage }) =>
-    [...nativeImage.createFromBitmap(Buffer.alloc(8 * 8 * 4, 180), { width: 8, height: 8 }).toPNG()]);
-  await source.evaluate((input, bytes) => {
-    input.focus(); input.setSelectionRange(input.value.length, input.value.length);
+  const png = await item.app.evaluate(({ nativeImage }) => {
+    // Opaque black and white stripes survive pasteboard PNG re-encoding.
+    const bitmap = Buffer.alloc(8 * 8 * 4, 255);
+    for (let offset = 0; offset < bitmap.length; offset += 8) bitmap.fill(0, offset, offset + 3);
+    return [...nativeImage.createFromBitmap(bitmap, { width: 8, height: 8 }).toPNG()];
+  });
+  await source.evaluate(input => { input.focus(); input.setSelectionRange(input.value.length, input.value.length); });
+  if (nativePaste) await pasteFixture(item, source, png);
+  else await source.evaluate((input, bytes) => {
     const data = new DataTransfer();
     data.items.add(new File([new Uint8Array(bytes)], 'paste.png', { type: 'image/png' }));
     input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
@@ -187,18 +224,31 @@ async function checkImageSave(item) {
     return saved;
   };
   const saved = await save('save', first);
-  assert.match(saved, /^# Mac 图片\n\n!\[paste\]\([^)]+\)$/);
+  assert.match(saved, /^# Mac 图片\n\n!\[[^\]\n]*\]\([^)]+\)$/);
+  if (!nativePaste) assert.ok(saved.includes('![paste]'));
   const link = saved.match(/\(([^)]+)\)/)[1], relative = decodeURIComponent(link);
   assert.match(relative, /^截图 Mac\.assets\/[\w-]+\.png$/);
-  assert.deepEqual(await readFile(path.join(directory, relative)), Buffer.from(png));
+  const asset = path.join(directory, relative);
+  if (nativePaste) {
+    const matches = await item.app.evaluate(({ nativeImage }, { asset, png }) => {
+      const saved = nativeImage.createFromPath(asset), expected = nativeImage.createFromBuffer(Buffer.from(png));
+      return !saved.isEmpty() && saved.toBitmap().equals(expected.toBitmap());
+    }, { asset, png });
+    assert.ok(matches, 'The saved PNG must match the clipboard fixture pixel for pixel');
+  } else assert.deepEqual(await readFile(asset), Buffer.from(png));
   assert.equal(await save('save-as', copy), saved.replace(link, '../' + link));
   assert.equal(await readFile(first, 'utf8'), saved, 'Save As keeps the first Markdown intact');
-  await page.locator('[data-view="compare"]').click();
+  await command(item, 'view-compare');
+  await page.locator('[data-view="compare"][aria-pressed=true]').waitFor();
   await page.waitForFunction(() => document.querySelector('.tiptap img')?.naturalWidth === 8);
   await page.screenshot({ path: path.join(directory, 'image-save-as.png') });
+  await command(item, 'view-render');
+  await page.locator('[data-view="render"][aria-pressed=true]').waitFor();
   await command(item, 'close-tab');
   await until(() => ready(item), value => value.id === originalId && value.documents.length === 1, 'close saved image document');
-  console.log('PASS DOM Command+F, synthetic PNG paste, native Save and Save As with relative image preview');
+  console.log(nativePaste
+    ? 'PASS GitHub-hosted macOS system clipboard text and PNG via webContents.paste, saved pixels and cross-directory Save As; arch=' + process.arch
+    : 'PASS DOM Command+F, synthetic PNG paste, native view switches, Save and Save As with relative image preview');
 }
 
 async function checkMapShare(item, mapFile, note, content) {
@@ -272,11 +322,20 @@ async function captureFailure(item, error) {
   await until(() => ready(item), value => value.documents.length === 1 && value.path === original, 'DOM Command+W closes only the new tab');
   assert.equal(await visible(item), true);
   await checkImageSave(item);
+  const hostedClipboard = canUseHostedClipboard();
+  if (process.env.MD_CI_DISPOSABLE_MAC) assert.ok(hostedClipboard, 'Expected the dedicated GitHub-hosted Mac clipboard test');
+  if (hostedClipboard) {
+    try { await checkImageSave(item, true); }
+    finally { await item.app.evaluate(({ clipboard }) => clipboard.clear()); }
+  } else console.log('SKIP system clipboard: reserved for disposable GitHub-hosted macOS jobs');
 
   await command(item, 'settings'); await page.locator('#settings-dialog').waitFor({ state: 'visible' });
   assert.equal(await page.locator('#default-app').isVisible(), false, 'Windows registration control stays hidden on macOS');
   assert.equal(await page.locator('#default-app-settings').isVisible(), false, 'Windows settings shortcut stays hidden on macOS');
   assert.equal(await page.locator('#mac-default-app').isVisible(), true, 'Mac Finder guidance is visible');
+  for (const id of ['mac-default-markdown', 'mac-default-mindmap', 'mac-default-status']) {
+    assert.equal(await page.locator('#' + id).count(), 1, 'Mac settings include ' + id);
+  }
   assert.match(await page.locator('#mac-default-app').textContent(), /Finder/);
   await page.screenshot({ path: path.join(directory, 'settings-zh.png') });
   await page.locator('#language-select').selectOption('en');
@@ -288,8 +347,14 @@ async function captureFailure(item, error) {
   await page.locator('#language-select').selectOption('zh-CN');
   await page.locator('#settings-dialog button.primary').click();
 
-  await page.locator('[data-view="source"]').click();
-  await page.getByRole('button', { name: '编辑', exact: true }).click();
+  await checkMarkdownMenu(item, true);
+  for (const [name, expected] of [['zoom-in', '110%'], ['zoom-out', '100%'], ['zoom-in', '110%'], ['zoom-reset', '100%']]) {
+    await command(item, name);
+    await page.waitForFunction(value => document.querySelector('#zoom-reset').textContent === value, expected);
+  }
+  await command(item, 'view-source');
+  await page.locator('.source-input').waitFor({ state: 'visible' });
+  await command(item, 'mode');
   const input = page.locator('.source-input'); await input.fill('# Command saved\n');
   await input.press('Meta+s');
   await until(() => readFile(original, 'utf8'), value => value === '# Command saved\n', 'DOM Command+S saves the document');
@@ -297,7 +362,7 @@ async function captureFailure(item, error) {
   await command(item, 'undo'); await until(() => input.inputValue(), value => value === '# Command saved\n', 'native Undo uses source history');
   await command(item, 'redo'); await until(() => input.inputValue(), value => value === draft, 'native Redo uses source history');
 
-  await page.locator('#rename').click(); await page.locator('#name-dialog').waitFor({ state: 'visible' });
+  await command(item, 'rename'); await page.locator('#name-dialog').waitFor({ state: 'visible' });
   const filename = page.locator('#filename'), initialName = await filename.inputValue();
   await filename.focus();
   await filename.evaluate(node => node.setSelectionRange(node.value.length, node.value.length));
@@ -345,6 +410,7 @@ async function captureFailure(item, error) {
   const mapState = await until(() => ready(item), value => value.path === mapFile && value.type === 'mindmap', 'Finder opens the mind map');
   const linkedNode = page.locator('[data-node-id="linked"]'); await linkedNode.waitFor({ state: 'visible' });
   await page.waitForFunction(() => !document.querySelector('#save').disabled);
+  await checkMarkdownMenu(item, false);
   await checkMapShare(item, mapFile, afterRename, renamedContent);
   await page.screenshot({ path: path.join(directory, 'mindmap-linked-file.png') });
   await linkedNode.dblclick();
@@ -352,6 +418,8 @@ async function captureFailure(item, error) {
   await page.waitForFunction(name => document.querySelector('#document-name').textContent === name && !document.querySelector('#save').disabled, path.basename(afterRename));
   assert.equal(linkedState.documents.length, mapState.documents.length, 'linked file opens without a duplicate Markdown tab');
   assert.equal(await page.locator('.tiptap h1').textContent(), 'Packaged Mac rename');
+  await checkMarkdownMenu(item, true);
+  console.log('PASS native view, mode, zoom, rename and Markdown menu availability across mind map navigation');
   await page.locator('#return-to-map').click();
   await until(() => ready(item), value => value.id === mapState.id, 'return to the source mind map');
   await page.locator('[data-node-id="linked"][aria-pressed=true]').waitFor();
@@ -388,14 +456,19 @@ async function captureFailure(item, error) {
   await item.app.evaluate(({ app }) => app.emit('activate'));
 
   assert.deepEqual(item.errors, []); assert.deepEqual(await item.app.evaluate(() => globalThis.macErrors), []);
-  // Playwright injects page keyboard events through CDP, not macOS system menu
-  // accelerators. Verify the native Quit role separately, then exercise the real
-  // app.quit guard again after Cancel, observing its second prompt before Discard.
-  const quitRoles = await item.app.evaluate(({ Menu }) => {
+  // Drive the Cocoa action used by the Quit role. This does not inject a
+  // physical Command+Q or require Accessibility permissions.
+  const roles = await item.app.evaluate(({ Menu }) => {
     const collect = menu => menu.items.flatMap(item => [item, ...(item.submenu ? collect(item.submenu) : [])]);
-    return collect(Menu.getApplicationMenu()).filter(item => item.role === 'quit').map(item => item.role);
+    return collect(Menu.getApplicationMenu()).filter(item => item.visible && ['paste', 'quit'].includes(item.role)).map(item => item.role).sort();
   });
-  assert.deepEqual(quitRoles, ['quit'], 'application menu retains the standard native Quit role');
+  assert.deepEqual(roles, ['paste', 'quit'], 'application menu retains native Paste and Quit roles');
+  await until(() => visible(item), Boolean, 'Dock activation restores window before native Quit');
+  await item.app.evaluate(({ Menu }) => Menu.sendActionToFirstResponder('terminate:'));
+  await until(() => item.app.evaluate(() => globalThis.macPrompts.length), value => value === 2, 'Cocoa Quit asks about the draft');
+  await page.waitForFunction(() => !document.querySelector('.source-input').readOnly);
+  assert.equal(await visible(item), true); assert.equal(await input.inputValue(), draft);
+  console.log('PASS native macOS Quit action (terminate:) and Cancel preserve the visible draft');
   await item.app.evaluate(({ dialog }) => {
     dialog.showMessageBox = (_window, options) => new Promise(resolve => {
       globalThis.macPrompts.push(options.message);
@@ -403,7 +476,7 @@ async function captureFailure(item, error) {
     });
   });
   await item.app.evaluate(({ app }) => app.quit());
-  await until(() => item.app.evaluate(() => globalThis.macPrompts.length), value => value === 2, 'second Quit asks again after Cancel');
+  await until(() => item.app.evaluate(() => globalThis.macPrompts.length), value => value === 3, 'app.quit asks again after Cocoa Quit was canceled');
   const closed = page.waitForEvent('close');
   await item.app.evaluate(() => { setImmediate(() => globalThis.macConfirmQuit()); });
   await closed;
@@ -412,7 +485,9 @@ async function captureFailure(item, error) {
   await writeFile(path.join(directory, 'result.json'), JSON.stringify({ platform: process.platform, arch: process.arch,
     finderColdStart: Boolean(appPath), nativeMenuCommands: true, nativeQuitRole: true,
     platformSettings: true, sourceAndNativeInputHistory: true, domCommandShortcuts: ['N', 'W', 'S', 'F'],
-    imagePaste: 'synthetic ClipboardEvent', imageSaveAndSaveAs: true, nativeMapFind: true,
+    imagePaste: hostedClipboard ? 'synthetic ClipboardEvent and system clipboard' : 'synthetic ClipboardEvent',
+    systemClipboardTextAndPng: hostedClipboard, imageSaveAndSaveAs: true, nativeMapFind: true,
+    nativeViewModeZoomRename: true, nativeMarkdownMenuState: true, cocoaQuitCancel: true,
     nativeMapShareZip: true, returnToSourceMap: true,
     systemCommandQ: 'not-tested', packagedSafeRename: true, finderMindmapLinkedFile: true,
     hideAndReactivate: true, quitCancelAndConfirmViaAppQuit: true }, null, 2) + '\n');

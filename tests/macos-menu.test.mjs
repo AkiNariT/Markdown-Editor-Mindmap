@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMacMenuTemplate } from '../src/macos-menu.mjs';
+import { createMacMenuTemplate, updateMacMenuForDocument } from '../src/macos-menu.mjs';
 import { createTranslator } from '../src/i18n-core.mjs';
+import app from '../src/locales/app.mjs';
 import platform from '../src/locales/platform.mjs';
 import feedback from '../src/locales/feedback.mjs';
 
@@ -43,4 +44,44 @@ test('the Mac menu dispatches Find and Export editable ZIP once each with locali
   assert.equal(f.item('share-project').label, 'Export editable ZIP…');
   f.item('find').click(); f.item('share-project').click();
   assert.deepEqual(f.commands, ['find', 'share-project']);
+});
+
+test('File and View menus dispatch localized document actions without taking F2 from map nodes', () => {
+  const translator = createTranslator({ ...app, ...platform, ...feedback });
+  translator.setLocale('en');
+  const f = menu(translator.t);
+  const groups = {
+    File: ['rename', 'skill-template', 'outline-to-mindmap'],
+    View: ['mode', 'view-render', 'view-source', 'view-compare', 'zoom-in', 'zoom-out', 'zoom-reset'],
+  };
+  for (const [label, actions] of Object.entries(groups)) {
+    const group = f.template.find(section => section.label === label);
+    for (const name of actions) {
+      const item = f.item(name);
+      assert.ok(item && group?.submenu.includes(item), name);
+      assert.doesNotMatch(item.label, /\p{Script=Han}/u);
+      item.click();
+    }
+  }
+  assert.deepEqual(f.commands, Object.values(groups).flat());
+  const accelerators = f.items.map(item => item.accelerator).filter(Boolean);
+  assert.equal(new Set(accelerators).size, accelerators.length);
+  assert.equal(accelerators.includes('F2'), false);
+  assert.equal(f.item('mode').accelerator, 'Command+Shift+E');
+  assert.equal(f.item('zoom-in').accelerator, 'Command+=');
+  assert.equal(f.item('zoom-out').accelerator, 'Command+-');
+  assert.equal(f.item('zoom-reset').accelerator, 'Command+0');
+});
+
+test('switching to maps disables Markdown-only menu items and returning re-enables them', () => {
+  const f = menu(), nativeMenu = { getMenuItemById: id => f.items.find(item => item.id === id) };
+  for (const type of ['markdown', 'mindmap', 'markdown']) {
+    updateMacMenuForDocument(nativeMenu, type);
+    for (const name of ['view-render', 'view-source', 'view-compare', 'outline-to-mindmap']) {
+      assert.equal(f.item(name).enabled, type === 'markdown', name);
+    }
+    for (const name of ['mode', 'rename', 'skill-template', 'find', 'zoom-in', 'zoom-out', 'zoom-reset']) {
+      assert.notEqual(f.item(name).enabled, false, name);
+    }
+  }
 });

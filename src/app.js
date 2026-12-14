@@ -14,6 +14,7 @@ import { captureReadingPosition, restoreReadingPosition } from './zoom.mjs';
 import { checkpointDraft, createCheckpointController } from './checkpoint.mjs';
 import { createUpdatesUI } from './updates-ui.js';
 import { createWindowsDefaultUI } from './windows-default-ui.mjs';
+import { createMacDefaultUI } from './mac-default-ui.mjs';
 import { createDocumentFind } from './document-find.mjs';
 import { createMapOrigins } from './map-origins.mjs';
 import { createPlatformUI, createNativeCommandHandler } from './platform-ui.mjs';
@@ -36,6 +37,7 @@ let recoveryStatus = '', recoveryFailure = '';
 let oversizedDrafts = new Set();
 let changingLanguage = false;
 const windowsDefault = createWindowsDefaultUI({ api, t, document, canAct: () => !working && !closing });
+const macDefault = platform === 'darwin' ? createMacDefaultUI({ api, t, document, canAct: () => !working && !closing }) : null;
 let lastFindPane = 'render';
 const documentFind = createDocumentFind({
   document,
@@ -76,6 +78,7 @@ function refreshLanguage() {
   applyStaticTranslations();
   updateMapReturn();
   windowsDefault.refreshLanguage();
+  macDefault?.refreshLanguage();
   updates.refreshLanguage();
   documentFind.refreshLanguage();
   $('theme-label').textContent = t(document.body.classList.contains('dark') ? '浅色外观' : '黑色外观');
@@ -190,6 +193,7 @@ function setInputPermissions() {
   const findLabel = $('find-open').querySelector('[data-i18n]');
   findLabel.dataset.i18n = isMindmap() ? '查找导图节点' : '文内查找'; findLabel.textContent = t(findLabel.dataset.i18n);
   windowsDefault.setLocked(working || closing);
+  macDefault?.setLocked(working || closing);
   editor?.setEditable(editing && visualView() && !working && !closing, false); setMetadataEditable();
   const state = sessions.get(current?.id);
   if (state?.source) state.source.input.readOnly = !editing || working || closing;
@@ -1152,10 +1156,20 @@ api.onCommand(createNativeCommandHandler({
   history: historyCommand,
   nativeHistory: name => document.execCommand(name),
   actions: {
-    new: () => $('new').click(),
-    'new-mindmap': () => $('new-mindmap').click(),
-    open: () => $('open').click(),
-    save: () => $('save').click(),
+    new: $('new'),
+    'new-mindmap': $('new-mindmap'),
+    'skill-template': $('skill-template'),
+    open: $('open'),
+    save: $('save'),
+    rename: $('rename'),
+    'outline-to-mindmap': $('outline-to-mindmap'),
+    mode: $('mode'),
+    'view-render': $('view-switch').querySelector('[data-view="render"]'),
+    'view-source': $('view-switch').querySelector('[data-view="source"]'),
+    'view-compare': $('view-switch').querySelector('[data-view="compare"]'),
+    'zoom-in': $('zoom-in'),
+    'zoom-out': $('zoom-out'),
+    'zoom-reset': $('zoom-reset'),
     'save-as': () => $('save-as').click(),
     'share-project': () => $('share-project').click(),
     find: documentFind.open,

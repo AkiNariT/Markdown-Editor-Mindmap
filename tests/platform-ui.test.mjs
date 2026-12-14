@@ -25,8 +25,10 @@ test('Mac settings explain Finder defaults and shortcuts without changing docume
   assert.equal(content.title, 'Ctrl+S');
   assert.equal(content.textContent, 'Document says Ctrl+S');
   document.querySelector('#open').title = 'Open Ctrl+O';
+  document.querySelector('#zoom-in').title = 'Zoom Ctrl+Alt+1';
   ui.refresh();
   assert.equal(document.querySelector('#open').title, 'Open ⌘+O');
+  assert.equal(document.querySelector('#zoom-in').title, 'Zoom ⌘+Option+1');
 });
 
 test('Windows keeps registration controls and Control hints', () => {
@@ -50,6 +52,26 @@ test('native commands respect locks, dialogs and the fixed action set', () => {
   assert.equal(dispatch('save'), false); assert.equal(saved, 1);
   document.querySelector('dialog').removeAttribute('open');
   for (const value of ['toString', '__proto__', 'not-a-command', null, { command: 'save' }]) assert.equal(dispatch(value), false);
+});
+
+test('native menu actions respect disabled controls and hidden Markdown panes even after dispatch', () => {
+  const document = new JSDOM(html).window.document;
+  const view = document.querySelector('[data-view="source"]'), outline = document.getElementById('outline-to-mindmap');
+  const clicks = [];
+  view.addEventListener('click', () => clicks.push('source'));
+  outline.addEventListener('click', () => clicks.push('outline'));
+  const dispatch = createNativeCommandHandler({ document, canAct: () => true,
+    actions: { 'view-source': view, 'outline-to-mindmap': outline } });
+  assert.equal(dispatch('view-source'), true);
+  view.disabled = true;
+  assert.equal(dispatch('view-source'), false);
+  view.disabled = false;
+  document.getElementById('view-switch').hidden = document.getElementById('document-pane').hidden = true;
+  assert.equal(dispatch('view-source'), false);
+  assert.equal(dispatch('outline-to-mindmap'), false);
+  document.getElementById('document-pane').hidden = false;
+  assert.equal(dispatch('outline-to-mindmap'), true);
+  assert.deepEqual(clicks, ['source', 'outline']);
 });
 
 test('native undo uses document history for editors and native history for dialog text', () => {
